@@ -1,0 +1,4 @@
+@import "tailwindcss/theme" layer(theme);
+@import "tailwindcss/utilities" layer(utilities) prefix(tw);
+
+@source "./src/extension/content.ts";
