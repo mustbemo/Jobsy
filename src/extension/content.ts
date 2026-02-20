@@ -1,8 +1,28 @@
 const WIDGET_ID = "hello-widget-root";
+const TOGGLE_SIDE_PANEL_MESSAGE = "TOGGLE_SIDE_PANEL";
+const GET_SIDE_PANEL_STATE_MESSAGE = "GET_SIDE_PANEL_STATE";
+const CLICK_LEARN_MORE_MESSAGE = "CLICK_LEARN_MORE";
+const SIDE_PANEL_STATE_UPDATED = "SIDE_PANEL_STATE_UPDATED";
 const HOTKEY_DESCRIPTION =
   navigator.platform.toLowerCase().includes("mac")
     ? "Option+Shift+H"
     : "Alt+Shift+H";
+
+type SidePanelResponse = {
+  action?: "closed" | "opened";
+  ok?: boolean;
+};
+
+type SidePanelStateResponse = {
+  ok?: boolean;
+  open?: boolean;
+};
+
+type LearnMoreClickResponse = {
+  href?: string;
+  message: string;
+  ok: boolean;
+};
 
 if (!document.getElementById(WIDGET_ID)) {
   const host = document.createElement("div");
@@ -26,85 +46,121 @@ if (!document.getElementById(WIDGET_ID)) {
 
   const button = document.createElement("button");
   button.type = "button";
-  button.ariaLabel = "Say hello";
-  button.title = `Show hello popup (${HOTKEY_DESCRIPTION})`;
   button.className =
-    "tw-flex tw-h-14 tw-w-14 tw-items-center tw-justify-center tw-rounded-full tw-bg-amber-400 tw-text-2xl tw-shadow-lg tw-transition hover:tw-scale-105 hover:tw-bg-amber-300 focus:tw-outline-none focus:tw-ring-2 focus:tw-ring-amber-300";
+    "tw-flex tw-h-14 tw-items-center tw-justify-center tw-rounded-full tw-shadow-lg tw-transition hover:tw-scale-105 focus:tw-outline-none focus:tw-ring-2";
   button.style.border = "none";
   button.style.cursor = "pointer";
-  button.style.fontSize = "28px";
-  button.style.lineHeight = "1";
-  button.style.width = "56px";
   button.style.height = "56px";
+  button.style.lineHeight = "1";
   button.style.borderRadius = "9999px";
-  button.style.background = "#facc15";
   button.style.boxShadow = "0 12px 24px rgba(0, 0, 0, 0.25)";
-  button.textContent = "😊";
 
-  const popup = document.createElement("div");
-  popup.className =
-    "tw-mb-3 tw-rounded-lg tw-bg-slate-900 tw-px-3 tw-py-2 tw-text-sm tw-font-medium tw-text-white tw-shadow-lg tw-transition";
-  popup.textContent = "Hello";
-  popup.style.marginBottom = "10px";
-  popup.style.padding = "8px 12px";
-  popup.style.borderRadius = "10px";
-  popup.style.background = "#0f172a";
-  popup.style.color = "#ffffff";
-  popup.style.fontSize = "14px";
-  popup.style.fontWeight = "600";
-  popup.style.boxShadow = "0 10px 24px rgba(15, 23, 42, 0.35)";
-  popup.style.opacity = "0";
-  popup.style.transform = "translateY(4px)";
-  popup.style.transition = "opacity 160ms ease, transform 160ms ease";
-  popup.style.pointerEvents = "none";
-  popup.style.display = "none";
+  let panelOpen = false;
 
-  let popupVisible = false;
-  let hideTimer: number | undefined;
-
-  const hidePopup = () => {
-    if (hideTimer) {
-      window.clearTimeout(hideTimer);
-      hideTimer = undefined;
-    }
-    popupVisible = false;
-    popup.style.opacity = "0";
-    popup.style.transform = "translateY(4px)";
-    window.setTimeout(() => {
-      if (!popupVisible) {
-        popup.style.display = "none";
-      }
-    }, 170);
-  };
-
-  const showPopup = (autoHideMs?: number) => {
-    if (hideTimer) {
-      window.clearTimeout(hideTimer);
-      hideTimer = undefined;
-    }
-
-    popupVisible = true;
-    popup.style.display = "block";
-    popup.style.opacity = "1";
-    popup.style.transform = "translateY(0)";
-
-    if (autoHideMs) {
-      hideTimer = window.setTimeout(() => {
-        hidePopup();
-      }, autoHideMs);
-    }
-  };
-
-  const togglePopup = () => {
-    if (popupVisible) {
-      hidePopup();
+  const renderButton = () => {
+    if (panelOpen) {
+      button.textContent = "Close";
+      button.ariaLabel = "Close side panel";
+      button.title = `Close side panel (${HOTKEY_DESCRIPTION})`;
+      button.style.width = "80px";
+      button.style.background = "#ef4444";
+      button.style.color = "#ffffff";
+      button.style.fontSize = "14px";
+      button.style.fontWeight = "700";
       return;
     }
-    showPopup();
+
+    button.textContent = "😊";
+    button.ariaLabel = "Open side panel";
+    button.title = `Open side panel (${HOTKEY_DESCRIPTION} toggles side panel)`;
+    button.style.width = "56px";
+    button.style.background = "#facc15";
+    button.style.color = "#111827";
+    button.style.fontSize = "28px";
+    button.style.fontWeight = "600";
+  };
+
+  const setPanelOpenState = (isOpen: boolean) => {
+    panelOpen = isOpen;
+    renderButton();
+  };
+
+  const getPayload = () => ({
+    host: window.location.host,
+    title: document.title,
+    url: window.location.href,
+  });
+
+  const clickLearnMoreLink = (): LearnMoreClickResponse => {
+    const allLinks = Array.from(
+      document.querySelectorAll<HTMLAnchorElement>("a[href]"),
+    );
+
+    const linkByText = allLinks.find(
+      (link) => link.textContent?.trim().toLowerCase() === "learn more",
+    );
+    const linkByHref = allLinks.find((link) =>
+      link.href.includes("iana.org/domains/example"),
+    );
+    const targetLink = linkByText ?? linkByHref;
+
+    if (!targetLink) {
+      return {
+        message: "Learn more link was not found on this page.",
+        ok: false,
+      };
+    }
+
+    targetLink.click();
+    return {
+      href: targetLink.href,
+      message: "Clicked Learn more link.",
+      ok: true,
+    };
+  };
+
+  const toggleSidePanel = () => {
+    void chrome.runtime
+      .sendMessage({
+        payload: getPayload(),
+        type: TOGGLE_SIDE_PANEL_MESSAGE,
+      })
+      .then((response?: SidePanelResponse) => {
+        if (response?.ok === false) {
+          console.error(
+            "Hello Widget: side panel toggle request was rejected by background worker",
+          );
+          return;
+        }
+
+        if (response?.action === "opened") {
+          setPanelOpenState(true);
+        } else if (response?.action === "closed") {
+          setPanelOpenState(false);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Hello Widget: failed to toggle side panel", error);
+      });
+  };
+
+  const syncInitialPanelState = () => {
+    void chrome.runtime
+      .sendMessage({
+        type: GET_SIDE_PANEL_STATE_MESSAGE,
+      })
+      .then((response?: SidePanelStateResponse) => {
+        if (response?.ok && typeof response.open === "boolean") {
+          setPanelOpenState(response.open);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Hello Widget: failed to sync side panel state", error);
+      });
   };
 
   button.addEventListener("click", () => {
-    showPopup(1600);
+    toggleSidePanel();
   });
 
   document.addEventListener("keydown", (event) => {
@@ -132,11 +188,32 @@ if (!document.getElementById(WIDGET_ID)) {
     }
 
     event.preventDefault();
-    togglePopup();
+    toggleSidePanel();
   });
 
-  container.appendChild(popup);
+  chrome.runtime.onMessage.addListener(
+    (
+      message: { open?: unknown; type?: string },
+      _sender,
+      sendResponse: (response: LearnMoreClickResponse) => void,
+    ) => {
+      if (message?.type === SIDE_PANEL_STATE_UPDATED) {
+        if (typeof message.open === "boolean") {
+          setPanelOpenState(message.open);
+        }
+        return;
+      }
+
+      if (message?.type === CLICK_LEARN_MORE_MESSAGE) {
+        sendResponse(clickLearnMoreLink());
+      }
+    },
+  );
+
+  renderButton();
   container.appendChild(button);
   shadowRoot.appendChild(container);
   document.documentElement.appendChild(host);
+
+  syncInitialPanelState();
 }

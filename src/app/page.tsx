@@ -30,12 +30,20 @@ export default function Home() {
             <h2 className="text-lg font-semibold">Test</h2>
             <p className="mt-2 text-slate-700">
               Open a normal webpage (not chrome:// pages). You should see a
-              fixed smiley widget at bottom-right. Click it and a small popup
-              above it says Hello.
+              fixed smiley widget at bottom-right. Click it and the extension
+              side panel opens with Hello plus your current site.
+            </p>
+            <p className="mt-2 text-slate-700">
+              In the side panel, click the Click Learn More button to trigger
+              the Learn more link on example.com.
+            </p>
+            <p className="mt-2 text-slate-700">
+              When the side panel is open, the smiley changes to a Close
+              button. Click it to close the side panel.
             </p>
             <p className="mt-2 text-slate-700">
               Press Option+Shift+H (Mac) or Alt+Shift+H (Windows/Linux) to
-              toggle the hello popup on and off.
+              toggle the side panel open and closed.
             </p>
             <p className="mt-2 text-slate-700">
               Click the extension icon in Chrome toolbar to open the about
