@@ -3,106 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Hello Widget Side Panel</title>
-    <style>
-      :root {
-        color-scheme: light dark;
-      }
-
-      body {
-        margin: 0;
-        padding: 16px;
-        font-family:
-          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
-          Arial, sans-serif;
-        background: #f8fafc;
-        color: #0f172a;
-      }
-
-      .panel {
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        background: #ffffff;
-        padding: 14px;
-      }
-
-      h1 {
-        margin: 0 0 10px;
-        font-size: 20px;
-        line-height: 1.2;
-      }
-
-      .label {
-        margin: 0 0 6px;
-        font-size: 12px;
-        font-weight: 600;
-        color: #475569;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-      }
-
-      .site {
-        margin: 0;
-        font-size: 15px;
-        font-weight: 600;
-      }
-
-      .url {
-        margin: 6px 0 0;
-        font-size: 12px;
-        color: #334155;
-        word-break: break-all;
-      }
-
-      .actions {
-        margin-top: 14px;
-      }
-
-      .action-button {
-        width: 100%;
-        border: 0;
-        border-radius: 10px;
-        padding: 10px 12px;
-        font-size: 13px;
-        font-weight: 600;
-        color: #ffffff;
-        background: #0f172a;
-        cursor: pointer;
-      }
-
-      .action-button:hover {
-        background: #1e293b;
-      }
-
-      .action-status {
-        margin: 8px 0 0;
-        min-height: 18px;
-        font-size: 12px;
-        color: #475569;
-      }
-
-      .action-status.error {
-        color: #b91c1c;
-      }
-
-      .action-status.success {
-        color: #166534;
-      }
-    </style>
+    <title>Maina</title>
+    <link rel="stylesheet" href="sidepanel.css" />
   </head>
   <body>
-    <main class="panel">
-      <h1>Hello 👋</h1>
-      <p class="label">You are currently on</p>
-      <p id="site-host" class="site">No site selected yet</p>
-      <p id="site-url" class="url">Click the smiley widget on a website.</p>
-      <div class="actions">
-        <button id="click-learn-more" class="action-button" type="button">
-          Click Learn More
-        </button>
-        <p id="action-status" class="action-status"></p>
-      </div>
-    </main>
+    <div id="root"></div>
     <script src="sidepanel.js"></script>
   </body>
 </html>

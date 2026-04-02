@@ -1,28 +1,8 @@
-const WIDGET_ID = "hello-widget-root";
-const TOGGLE_SIDE_PANEL_MESSAGE = "TOGGLE_SIDE_PANEL";
-const GET_SIDE_PANEL_STATE_MESSAGE = "GET_SIDE_PANEL_STATE";
-const CLICK_LEARN_MORE_MESSAGE = "CLICK_LEARN_MORE";
-const SIDE_PANEL_STATE_UPDATED = "SIDE_PANEL_STATE_UPDATED";
-const HOTKEY_DESCRIPTION =
-  navigator.platform.toLowerCase().includes("mac")
-    ? "Option+Shift+H"
-    : "Alt+Shift+H";
+import { MSG } from "./lib/messages";
+import type { PanelStateChangedMessage } from "./lib/messages";
+import { extractJobData, isWellfoundJobPage } from "./lib/extractor";
 
-type SidePanelResponse = {
-  action?: "closed" | "opened";
-  ok?: boolean;
-};
-
-type SidePanelStateResponse = {
-  ok?: boolean;
-  open?: boolean;
-};
-
-type LearnMoreClickResponse = {
-  href?: string;
-  message: string;
-  ok: boolean;
-};
+const WIDGET_ID = "maina-fab-root";
 
 if (!document.getElementById(WIDGET_ID)) {
   const host = document.createElement("div");
@@ -33,187 +13,143 @@ if (!document.getElementById(WIDGET_ID)) {
   host.style.zIndex = "2147483647";
 
   const shadowRoot = host.attachShadow({ mode: "open" });
-  const stylesheet = document.createElement("link");
-  stylesheet.rel = "stylesheet";
-  stylesheet.href = chrome.runtime.getURL("content.css");
-  shadowRoot.appendChild(stylesheet);
 
-  const container = document.createElement("div");
-  container.className = "tw-flex tw-flex-col tw-items-end";
-  container.style.display = "flex";
-  container.style.flexDirection = "column";
-  container.style.alignItems = "flex-end";
+  const style = document.createElement("style");
+  style.textContent = `
+    .maina-fab {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      cursor: pointer;
+      border-radius: 9999px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1;
+    }
+    .maina-fab:hover {
+      transform: scale(1.08);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+    }
+    .maina-fab:active {
+      transform: scale(0.95);
+    }
+    .maina-fab--open {
+      width: 56px;
+      height: 56px;
+      background: #F97316;
+      color: #ffffff;
+      font-size: 22px;
+      font-weight: 700;
+    }
+    .maina-fab--close {
+      width: 72px;
+      height: 40px;
+      background: #ef4444;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .maina-badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+    }
+    .maina-badge--detected { background: #22c55e; }
+    .maina-badge--none { background: #94a3b8; }
+    .maina-wrap {
+      position: relative;
+      display: inline-flex;
+    }
+  `;
+  shadowRoot.appendChild(style);
+
+  const wrap = document.createElement("div");
+  wrap.className = "maina-wrap";
 
   const button = document.createElement("button");
   button.type = "button";
-  button.className =
-    "tw-flex tw-h-14 tw-items-center tw-justify-center tw-rounded-full tw-shadow-lg tw-transition hover:tw-scale-105 focus:tw-outline-none focus:tw-ring-2";
-  button.style.border = "none";
-  button.style.cursor = "pointer";
-  button.style.height = "56px";
-  button.style.lineHeight = "1";
-  button.style.borderRadius = "9999px";
-  button.style.boxShadow = "0 12px 24px rgba(0, 0, 0, 0.25)";
+
+  const badge = document.createElement("span");
+  badge.className = "maina-badge";
 
   let panelOpen = false;
+  let isJobPage = isWellfoundJobPage();
 
-  const renderButton = () => {
+  function render() {
     if (panelOpen) {
+      button.className = "maina-fab maina-fab--close";
       button.textContent = "Close";
-      button.ariaLabel = "Close side panel";
-      button.title = `Close side panel (${HOTKEY_DESCRIPTION})`;
-      button.style.width = "80px";
-      button.style.background = "#ef4444";
-      button.style.color = "#ffffff";
-      button.style.fontSize = "14px";
-      button.style.fontWeight = "700";
-      return;
+      button.ariaLabel = "Close Maina sidebar";
+      button.title = "Close sidebar (Option+Shift+M)";
+    } else {
+      button.className = "maina-fab maina-fab--open";
+      button.textContent = "M";
+      button.ariaLabel = "Open Maina sidebar";
+      button.title = "Open Maina (Option+Shift+M)";
     }
+    badge.className = `maina-badge ${isJobPage ? "maina-badge--detected" : "maina-badge--none"}`;
+  }
 
-    button.textContent = "😊";
-    button.ariaLabel = "Open side panel";
-    button.title = `Open side panel (${HOTKEY_DESCRIPTION} toggles side panel)`;
-    button.style.width = "56px";
-    button.style.background = "#facc15";
-    button.style.color = "#111827";
-    button.style.fontSize = "28px";
-    button.style.fontWeight = "600";
-  };
+  function setPanelState(open: boolean) {
+    panelOpen = open;
+    render();
+  }
 
-  const setPanelOpenState = (isOpen: boolean) => {
-    panelOpen = isOpen;
-    renderButton();
-  };
-
-  const getPayload = () => ({
-    host: window.location.host,
-    title: document.title,
-    url: window.location.href,
-  });
-
-  const clickLearnMoreLink = (): LearnMoreClickResponse => {
-    const allLinks = Array.from(
-      document.querySelectorAll<HTMLAnchorElement>("a[href]"),
-    );
-
-    const linkByText = allLinks.find(
-      (link) => link.textContent?.trim().toLowerCase() === "learn more",
-    );
-    const linkByHref = allLinks.find((link) =>
-      link.href.includes("iana.org/domains/example"),
-    );
-    const targetLink = linkByText ?? linkByHref;
-
-    if (!targetLink) {
-      return {
-        message: "Learn more link was not found on this page.",
-        ok: false,
-      };
-    }
-
-    targetLink.click();
+  function getPayload() {
     return {
-      href: targetLink.href,
-      message: "Clicked Learn more link.",
-      ok: true,
+      host: window.location.host,
+      title: document.title,
+      url: window.location.href,
     };
-  };
+  }
 
-  const toggleSidePanel = () => {
-    void chrome.runtime
-      .sendMessage({
-        payload: getPayload(),
-        type: TOGGLE_SIDE_PANEL_MESSAGE,
+  function togglePanel() {
+    chrome.runtime
+      .sendMessage({ type: MSG.TOGGLE_PANEL, payload: getPayload() })
+      .then((response) => {
+        if (response?.action === "opened") setPanelState(true);
+        else if (response?.action === "closed") setPanelState(false);
       })
-      .then((response?: SidePanelResponse) => {
-        if (response?.ok === false) {
-          console.error(
-            "Hello Widget: side panel toggle request was rejected by background worker",
-          );
-          return;
-        }
+      .catch((err) => console.error("Maina: toggle failed", err));
+  }
 
-        if (response?.action === "opened") {
-          setPanelOpenState(true);
-        } else if (response?.action === "closed") {
-          setPanelOpenState(false);
-        }
-      })
-      .catch((error: unknown) => {
-        console.error("Hello Widget: failed to toggle side panel", error);
-      });
-  };
+  button.addEventListener("click", togglePanel);
 
-  const syncInitialPanelState = () => {
-    void chrome.runtime
-      .sendMessage({
-        type: GET_SIDE_PANEL_STATE_MESSAGE,
-      })
-      .then((response?: SidePanelStateResponse) => {
-        if (response?.ok && typeof response.open === "boolean") {
-          setPanelOpenState(response.open);
-        }
-      })
-      .catch((error: unknown) => {
-        console.error("Hello Widget: failed to sync side panel state", error);
-      });
-  };
-
-  button.addEventListener("click", () => {
-    toggleSidePanel();
-  });
-
-  document.addEventListener("keydown", (event) => {
-    const target = event.target;
-    if (
-      target instanceof HTMLElement &&
-      (target.isContentEditable ||
-        target.tagName === "INPUT" ||
-        target.tagName === "TEXTAREA" ||
-        target.tagName === "SELECT")
-    ) {
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type === MSG.PANEL_STATE_CHANGED) {
+      const msg = message as PanelStateChangedMessage;
+      setPanelState(msg.open);
       return;
     }
 
-    const hotkeyPressed =
-      event.altKey &&
-      event.shiftKey &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.repeat &&
-      event.code === "KeyH";
-
-    if (!hotkeyPressed) {
+    if (message?.type === MSG.GET_JOB_DATA) {
+      // Re-evaluate in case of SPA navigation
+      isJobPage = isWellfoundJobPage();
+      render();
+      const data = extractJobData();
+      sendResponse({ type: MSG.JOB_DATA_RESULT, data });
       return;
     }
-
-    event.preventDefault();
-    toggleSidePanel();
   });
 
-  chrome.runtime.onMessage.addListener(
-    (
-      message: { open?: unknown; type?: string },
-      _sender,
-      sendResponse: (response: LearnMoreClickResponse) => void,
-    ) => {
-      if (message?.type === SIDE_PANEL_STATE_UPDATED) {
-        if (typeof message.open === "boolean") {
-          setPanelOpenState(message.open);
-        }
-        return;
+  chrome.runtime
+    .sendMessage({ type: MSG.GET_PANEL_STATE })
+    .then((response) => {
+      if (response?.ok && typeof response.open === "boolean") {
+        setPanelState(response.open);
       }
+    })
+    .catch(() => {});
 
-      if (message?.type === CLICK_LEARN_MORE_MESSAGE) {
-        sendResponse(clickLearnMoreLink());
-      }
-    },
-  );
-
-  renderButton();
-  container.appendChild(button);
-  shadowRoot.appendChild(container);
+  render();
+  wrap.appendChild(button);
+  wrap.appendChild(badge);
+  shadowRoot.appendChild(wrap);
   document.documentElement.appendChild(host);
-
-  syncInitialPanelState();
 }

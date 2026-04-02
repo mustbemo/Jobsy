@@ -1,5 +1,5 @@
 {
-  "name": "extension",
+  "name": "maina",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -11,13 +11,17 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@t3-oss/env-nextjs": "^0.13.11",
+    "marked": "^17.0.5",
     "next": "16.1.6",
     "react": "19.2.3",
-    "react-dom": "19.2.3"
+    "react-dom": "19.2.3",
+    "zod": "^4.3.6"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.2.0",
     "@tailwindcss/postcss": "^4",
+    "@types/chrome": "^0.1.38",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
