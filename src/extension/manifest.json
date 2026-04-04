@@ -3,13 +3,10 @@
   "name": "Maina",
   "description": "AI-powered job analysis and auto-apply for Wellfound",
   "version": "0.1.0",
-  "permissions": ["sidePanel", "storage", "tabs", "activeTab"],
+  "permissions": ["storage", "tabs", "activeTab"],
   "host_permissions": ["https://wellfound.com/*"],
   "background": {
     "service_worker": "background.js"
-  },
-  "side_panel": {
-    "default_path": "sidepanel.html"
   },
   "action": {
     "default_title": "Maina Settings",

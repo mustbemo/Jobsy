@@ -38,8 +38,7 @@ mkdirSync(extensionDistDir, { recursive: true });
 await build({
   entryPoints: {
     background: resolve(extensionSourceDir, "background.ts"),
-    content: resolve(extensionSourceDir, "content.ts"),
-    sidepanel: resolve(extensionSourceDir, "sidepanel.tsx"),
+    content: resolve(extensionSourceDir, "content-entry.tsx"),
     popup: resolve(extensionSourceDir, "popup.tsx"),
   },
   bundle: true,
@@ -50,7 +49,7 @@ await build({
   outdir: extensionDistDir,
   jsx: "automatic",
   jsxImportSource: "react",
-  loader: { ".mdx": "text" },
+  loader: { ".mdx": "text", ".css": "text" },
   define: {
     "process.env.NODE_ENV": '"production"',
     "__MAINA_API_KEY__": JSON.stringify(apiKey),
@@ -58,7 +57,7 @@ await build({
 });
 
 // Build CSS files through Tailwind CLI
-const cssFiles = ["sidepanel.css", "popup.css"];
+const cssFiles = ["popup.css"];
 
 for (const cssFile of cssFiles) {
   const inputPath = resolve(extensionSourceDir, cssFile);
@@ -93,10 +92,6 @@ if (existsSync(contentCssInput)) {
 cpSync(
   resolve(extensionSourceDir, "manifest.json"),
   resolve(extensionDistDir, "manifest.json"),
-);
-cpSync(
-  resolve(extensionSourceDir, "sidepanel.html"),
-  resolve(extensionDistDir, "sidepanel.html"),
 );
 cpSync(
   resolve(extensionSourceDir, "popup.html"),

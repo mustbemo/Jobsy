@@ -8,9 +8,15 @@ export type JobData = {
   raw: string;
 };
 
+export type ApplyDraftItem = {
+  label: string;
+  answer: string;
+};
+
 export type ChatMessage = {
   role: "user" | "assistant";
   content: string;
+  applyDraft?: ApplyDraftItem[];
 };
 
 export type ActionButtonConfig = {
