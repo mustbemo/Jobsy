@@ -12,6 +12,8 @@ const SIDEBAR_WIDTH = "min(420px, 100vw)";
 const INSET_MIN_VIEWPORT = 540;
 const SIDEBAR_MAX_PX = 420;
 const LAYOUT_TRANSITION = "0.28s cubic-bezier(0.4, 0, 0.2, 1)";
+/** Persist open/closed across navigations and reloads on Wellfound. */
+const STORAGE_INJECTED_SIDEBAR_OPEN = "mainaInjectedSidebarOpen";
 
 function effectiveSidebarReservedPx(): number {
   if (window.innerWidth < INSET_MIN_VIEWPORT) return 0;
@@ -92,6 +94,24 @@ function isMainaChrome(el: HTMLElement): boolean {
   return el.id === SIDEBAR_HOST_ID || el.id === FAB_HOST_ID;
 }
 
+/** Center fixed dialogs in the visible strip left of the sidebar (`r` = e.g. `420px`). */
+function patchPathJobViewportCenteredDialog(el: HTMLElement, r: string): void {
+  patchMainaLayerStyles(el, {
+    position: "fixed",
+    top: "50%",
+    left: `calc((100vw - ${r}) / 2)`,
+    right: "auto",
+    bottom: "auto",
+    margin: "0",
+    transform: "translate(-50%, -50%)",
+    width: "auto",
+    "max-width": `calc(100vw - ${r} - 2rem)`,
+    "max-height": "calc(100vh - 2rem)",
+    "overflow-y": "auto",
+    "box-sizing": "border-box",
+  });
+}
+
 /**
  * Wellfound uses `position:fixed` + CSS modules with high specificity. Injected styles lose.
  * We set inline `!important` on matching nodes whenever the sidebar reserves space.
@@ -135,12 +155,8 @@ function syncMainaPageLayers(reservedPx: number): void {
       "box-sizing": "border-box",
     };
     if (route === "path") {
+      // Content uses fixed + translate centering (see below); overlay is backdrop only.
       Object.assign(base, {
-        display: "flex",
-        "flex-direction": "column",
-        "align-items": "center",
-        "justify-content": "flex-start",
-        "padding-top": "5rem",
         "overflow-y": "auto",
       });
     } else if (route === "list") {
@@ -160,18 +176,8 @@ function syncMainaPageLayers(reservedPx: number): void {
     document.querySelectorAll(".ReactModal__Overlay .ReactModal__Content[role='dialog']").forEach((node) => {
       if (!(node instanceof HTMLElement) || isMainaChrome(node)) return;
       if (route === "path") {
-        patchMainaLayerStyles(node, {
-          position: "relative",
-          left: "auto",
-          right: "auto",
-          top: "auto",
-          bottom: "auto",
-          margin: "0 auto 2rem",
-          transform: "none",
-          "max-width": `min(100%, calc(100vw - ${r} - 2rem))`,
-          width: `min(100%, calc(100vw - ${r} - 2rem))`,
-          "box-sizing": "border-box",
-        });
+        // Fixed viewport center works for Apply and other flows even with wrapper divs inside the overlay.
+        patchPathJobViewportCenteredDialog(node, r);
       } else {
         // List-route drawer: do not force transform:none — Wellfound/Vaul use translate for the slide-in.
         patchMainaLayerStyles(node, {
@@ -220,6 +226,11 @@ function syncMainaPageLayers(reservedPx: number): void {
   document.querySelectorAll('[role="dialog"], [role="alertdialog"]').forEach((node) => {
     if (!(node instanceof HTMLElement) || isMainaChrome(node)) return;
     if (node.classList.contains("ReactModal__Content")) return;
+    if (route === "path") {
+      // Radix/shadcn Apply modal: do not set left:0/right:r — that overrides left:50% centering.
+      patchPathJobViewportCenteredDialog(node, r);
+      return;
+    }
     if (route === "other") {
       patchMainaLayerStyles(node, {
         right: r,
@@ -395,6 +406,7 @@ if (!document.documentElement.hasAttribute(INIT_ATTR)) {
     }
     renderFab();
     if (open) mountPanel();
+    void chrome.storage.local.set({ [STORAGE_INJECTED_SIDEBAR_OPEN]: open });
   }
 
   function togglePanel() {
@@ -511,6 +523,10 @@ if (!document.documentElement.hasAttribute(INIT_ATTR)) {
   fabShadow.appendChild(wrap);
   document.documentElement.appendChild(sidebarHost);
   document.documentElement.appendChild(fabHost);
+
+  chrome.storage.local.get({ [STORAGE_INJECTED_SIDEBAR_OPEN]: false }, (stored) => {
+    if (stored[STORAGE_INJECTED_SIDEBAR_OPEN]) setPanelOpen(true);
+  });
 
   window.addEventListener(
     "resize",
