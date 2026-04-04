@@ -173,6 +173,7 @@ function syncMainaPageLayers(reservedPx: number): void {
           "box-sizing": "border-box",
         });
       } else {
+        // List-route drawer: do not force transform:none — Wellfound/Vaul use translate for the slide-in.
         patchMainaLayerStyles(node, {
           position: "relative",
           flex: "0 0 auto",
@@ -184,7 +185,6 @@ function syncMainaPageLayers(reservedPx: number): void {
           right: "auto",
           top: "auto",
           bottom: "auto",
-          transform: "none",
           "max-width": `min(100%, calc(100vw - ${r}))`,
           "box-sizing": "border-box",
         });
@@ -249,9 +249,38 @@ function scheduleMainaLayerSync(getReservedPx: () => number, panelOpen: boolean)
 }
 
 function installMainaLayerDomWatch(getReservedPx: () => number, getPanelOpen: () => boolean): void {
-  const run = () => scheduleMainaLayerSync(getReservedPx, getPanelOpen());
-  const obs = new MutationObserver(run);
-  const start = () => obs.observe(document.body, { subtree: true, childList: true });
+  let debounceTimer = 0;
+  const runNow = () => scheduleMainaLayerSync(getReservedPx, getPanelOpen());
+  const runDebounced = () => {
+    if (debounceTimer) window.clearTimeout(debounceTimer);
+    debounceTimer = window.setTimeout(() => {
+      debounceTimer = 0;
+      if (!getPanelOpen()) return;
+      scheduleMainaLayerSync(getReservedPx, true);
+    }, 48);
+  };
+
+  const obs = new MutationObserver((records) => {
+    const open = getPanelOpen();
+    const hasChildList = records.some((r) => r.type === "childList");
+    if (!open) {
+      if (hasChildList) scheduleMainaLayerSync(getReservedPx, false);
+      return;
+    }
+    if (hasChildList) {
+      runNow();
+      return;
+    }
+    runDebounced();
+  });
+
+  const start = () =>
+    obs.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["style", "class"],
+    });
   if (document.body) start();
   else document.addEventListener("DOMContentLoaded", start, { once: true });
 }
