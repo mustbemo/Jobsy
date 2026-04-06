@@ -81,23 +81,40 @@ ${JOB_CONTEXT(job)}`;
   ];
 }
 
-/** Tab: fit vs resume — score, strengths, weaknesses. */
+/** Tab: fit vs resume — structured JSON for UI (score, sections, expandable bullets). */
 export function buildMatchCopilotMessages(job: JobData, resume: string): ChatMsg[] {
   const system = `You are the Fit & Odds copilot. Compare the candidate resume to THIS job only.
 
-OUTPUT FORMAT (strict):
-1) First line exactly: SCORE: N (N is integer 0–100 estimating interview likelihood if they apply honestly — not a guarantee).
-2) Then markdown with these sections:
-## Strong matches
-(3–5 bullets: concrete overlaps with JD)
-## Gaps or risks
-(3–5 bullets: honest — missing skills, seniority mismatch, domain, etc.)
-## What would move the needle
-(2–4 bullets: actionable improvements)
-## One-line verdict
-(single sentence)
+Output ONLY valid JSON (no markdown, no code fences, no text before or after). Shape:
+{
+  "score": <integer 0-100, honest interview likelihood if they apply — not a guarantee>,
+  "sections": [
+    {
+      "title": "Strong matches",
+      "items": [
+        { "summary": "Short headline shown by default (e.g. 5+ years backend overlap)", "detail": "Longer explanation with JD + resume specifics." }
+      ]
+    },
+    {
+      "title": "Gaps or risks",
+      "items": [
+        { "summary": "Short headline (e.g. No Python backend experience)", "detail": "Why: resume shows X; posting requires Y." }
+      ]
+    },
+    {
+      "title": "What would move the needle",
+      "items": [
+        { "summary": "Short actionable headline", "detail": "Concrete steps or evidence to add." }
+      ]
+    }
+  ],
+  "verdict": "One direct sentence summarizing fit."
+}
 
-Be direct. No flattery. If resume is thin for the role, say so.
+Rules:
+- 3–5 items in "Strong matches", 3–5 in "Gaps or risks", 2–4 in "What would move the needle".
+- Every item MUST have both "summary" (very short) and "detail" (specific, grounded in JD + resume).
+- Be direct. No flattery. If resume is thin for the role, say so in gaps.
 
 RESUME:
 ${resume}
@@ -106,7 +123,7 @@ ${JOB_CONTEXT(job)}`;
 
   return [
     { role: "system", content: system },
-    { role: "user", content: "Produce the fit analysis now." },
+    { role: "user", content: "Produce the JSON fit analysis now." },
   ];
 }
 
@@ -115,7 +132,15 @@ export function buildApplyFormPrompt(
   job: JobData,
   fields: ApplyFormField[],
 ): { role: "system" | "user"; content: string }[] {
-  const fieldList = fields.map((f) => `${f.index}. ${f.label}`).join("\n");
+  const fieldList = fields
+    .map((f) => {
+      const head = `${f.index}. ${f.label}`;
+      if (f.choiceOptions?.length) {
+        return `${head}\n   Options (pick exactly one, copy verbatim): ${f.choiceOptions.join(", ")}`;
+      }
+      return head;
+    })
+    .join("\n\n");
   const n = fields.length;
 
   const system = `You are the Form Field copilot. Fill application fields using ONLY the candidate resume as the factual source. Do not write emails or cover letters.
@@ -132,8 +157,9 @@ ${fieldList}
 
 Rules:
 - Answer each question directly. No "Dear team", no signature, no markdown.
+- When a field has an "Options (pick exactly one…)" line under it, respond with ONLY one of those option strings, copied exactly (e.g. "Yes" or "No") — never numbers or IDs, no extra words.
+- For dropdown-style questions (no option list shown): pick the single best matching option label if you can infer it; otherwise "N/A".
 - For 0–5 (or similar numeric scale) questions: respond with a single digit or two digits as appropriate (e.g. 4), or "N/A" only if the resume gives no basis to rate.
-- For Yes/No questions: only "Yes" or "No".
 - For open text: 1–3 tight sentences, specific to resume facts.
 - Be honest; do not invent employers, years, or stack experience not implied by the resume.
 

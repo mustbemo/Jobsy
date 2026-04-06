@@ -107,4 +107,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     })();
     return true;
   }
+
+  if (message?.type === MSG.FILL_APPLY_FIELDS) {
+    void (async () => {
+      try {
+        const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        if (!tab?.id) {
+          sendResponse({ ok: false, message: "No active tab." });
+          return;
+        }
+        const answers = Array.isArray(message.answers) ? message.answers : [];
+        const response = await chrome.tabs.sendMessage(tab.id, {
+          type: MSG.FILL_APPLY_FIELDS,
+          answers,
+        });
+        sendResponse(response);
+      } catch {
+        sendResponse({ ok: false, message: "Could not fill the page. Refresh and try again." });
+      }
+    })();
+    return true;
+  }
 });

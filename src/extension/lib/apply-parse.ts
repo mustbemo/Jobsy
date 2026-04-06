@@ -1,5 +1,7 @@
 /** Parses model output into index-aligned answers for apply form fields. */
-export function parseApplyAnswersJson(raw: string): { i: number; a: string }[] | null {
+export function parseApplyAnswersJson(
+  raw: string,
+): { i: number; a: string }[] | null {
   let s = raw.trim();
   const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/);
   if (fence) s = fence[1].trim();

@@ -1,7 +1,12 @@
 import { createRoot, type Root } from "react-dom/client";
 import { MainaChatPanel } from "./panel-ui";
 import { MSG } from "./lib/messages";
-import { extractApplyFormFields, extractJobData, isWellfoundJobPage } from "./lib/extractor";
+import {
+  extractApplyFormFields,
+  extractJobData,
+  fillApplyFormFields,
+  isWellfoundJobPage,
+} from "./lib/extractor";
 import panelCssRaw from "./sidepanel.css";
 
 const INIT_ATTR = "data-maina-extension";
@@ -326,7 +331,7 @@ if (!document.documentElement.hasAttribute(INIT_ATTR)) {
 
   const sidebarInner = document.createElement("div");
   sidebarInner.style.cssText =
-    "height:100%;pointer-events:auto;background:#fafafa;border-left:1px solid #e4e4e7;";
+    "height:100%;pointer-events:auto;background:#ffffff;border-left:1px solid #e4e4e7;";
   sidebarHost.appendChild(sidebarInner);
 
   const shadow = sidebarInner.attachShadow({ mode: "open" });
@@ -514,6 +519,12 @@ if (!document.documentElement.hasAttribute(INIT_ATTR)) {
         sendResponse(result);
       });
       return true;
+    }
+
+    if (message?.type === MSG.FILL_APPLY_FIELDS) {
+      const answers = Array.isArray(message.answers) ? message.answers : [];
+      sendResponse(fillApplyFormFields(answers));
+      return;
     }
   });
 

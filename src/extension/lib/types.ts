@@ -9,8 +9,26 @@ export type JobData = {
 };
 
 export type ApplyDraftItem = {
+  /** Matches apply field index from extraction / model JSON `i`. */
+  index: number;
   label: string;
   answer: string;
+};
+
+export type MatchBullet = {
+  summary: string;
+  detail: string;
+};
+
+export type MatchSection = {
+  title: string;
+  items: MatchBullet[];
+};
+
+export type MatchAnalysis = {
+  score: number;
+  sections: MatchSection[];
+  verdict: string;
 };
 
 export type ChatMessage = {
