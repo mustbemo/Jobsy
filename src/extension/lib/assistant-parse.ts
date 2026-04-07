@@ -67,7 +67,7 @@ function splitPasteBlocks(raw: string): AssistantSegment[] {
 export function parseAssistantContent(raw: string, streamComplete: boolean): ParsedAssistant {
   const safe = streamComplete ? raw : stripIncompleteFence(raw);
   const { score, rest } = parseScoreFromStart(safe.trim());
-  let segments = splitPasteBlocks(rest);
+  const segments = splitPasteBlocks(rest);
 
   if (score === null) {
     const fallback = safe.match(/\b(\d{1,3})\s*\/\s*100\b/);

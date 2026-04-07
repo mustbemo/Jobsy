@@ -29,7 +29,12 @@ function loadEnv() {
 
 const envVars = loadEnv();
 const apiKey = envVars.OPENROUTER_API_KEY ?? "";
-if (!apiKey) console.warn("WARNING: OPENROUTER_API_KEY not found in .env");
+if (!apiKey) console.warn("WARNING: OPENROUTER_API_KEY not in .env (optional; users can add a key in the panel)");
+const webAppUrl =
+  envVars.BETTER_AUTH_URL ?? envVars.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+const apiBaseUrl =
+  envVars.NEXT_PUBLIC_MAINA_API_URL ?? envVars.BETTER_AUTH_URL ?? envVars.NEXT_PUBLIC_APP_URL ?? webAppUrl;
+const extensionOnboardingPrefill = envVars.MAINA_EXTENSION_ONBOARDING_PREFILL === "1";
 
 rmSync(extensionDistDir, { recursive: true, force: true });
 mkdirSync(extensionDistDir, { recursive: true });
@@ -53,6 +58,9 @@ await build({
   define: {
     "process.env.NODE_ENV": '"production"',
     "__MAINA_API_KEY__": JSON.stringify(apiKey),
+    "__MAINA_WEB_APP_URL__": JSON.stringify(webAppUrl),
+    "__MAINA_API_BASE_URL__": JSON.stringify(apiBaseUrl.replace(/\/$/, "")),
+    "__MAINA_ONBOARDING_DEV_PREFILL__": JSON.stringify(extensionOnboardingPrefill),
   },
 });
 

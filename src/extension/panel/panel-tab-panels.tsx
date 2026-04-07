@@ -15,27 +15,33 @@ import { MatchAnalysisView, MatchScoreDisplay } from "./panel-match-view";
 import { SectionLoading } from "./panel-section-loading";
 
 const SECTION_SUMMARY = {
-  title: "Role insight",
+  title: "Summarize this job",
   description:
-    "Plain-language overview of this role — expectations, stack, and what they are looking for.",
+    "A short, plain-English read of this posting — the role, skills they care about, and what the job is really about.",
 };
 
 const SECTION_APPLY = {
-  title: "Application answers",
+  title: "Help with this application",
   description:
-    "Open the apply flow, keep the form visible, then draft answers from your resume. You can paste them into the form or use Fill form when done.",
+    "Keep this job’s apply form on screen, then we suggest answers from your resume. You paste them in or use Fill form — you choose what gets sent.",
 };
 
 const SECTION_MATCH = {
-  title: "Match check",
+  title: "Match your resume to this job",
   description:
-    "Rough fit read against your resume — not a guarantee. Expand any line for rationale.",
+    "A simple fit score and reasons how your background lines up — tap a line for more detail. Guidance only, not a hiring decision.",
 };
 
-function CopilotSectionEmpty(props: { title: string; description: string }) {
+const SECTION_ASK = {
+  title: "Ask about this job",
+  description:
+    "Q&A on the posting and your background — not filling application forms for you.",
+};
+
+function CopilotEmptyMessage(props: { title: string; description: string }) {
   const { title, description } = props;
   return (
-    <div className="maina-copilot-pane-center-slot">
+    <div className="maina-copilot-empty-message">
       <p className="maina-copilot-pane-empty-title">{title}</p>
       <p className="maina-copilot-pane-empty-desc">{description}</p>
     </div>
@@ -232,15 +238,17 @@ export function PanelTabPanels(props: PanelTabPanelsProps) {
           aria-labelledby="maina-tab-summary"
           className="maina-copilot-pane maina-copilot-pane--footed"
         >
-          <div className="maina-copilot-pane-body">
+          <div
+            className={`maina-copilot-pane-body${
+              !summaryHasContent ? " maina-copilot-pane-body--center-placeholder" : ""
+            }`}
+          >
             {!summaryHasContent && !summaryLoading ? (
-              <CopilotSectionEmpty title={SECTION_SUMMARY.title} description={SECTION_SUMMARY.description} />
+              <CopilotEmptyMessage title={SECTION_SUMMARY.title} description={SECTION_SUMMARY.description} />
             ) : null}
 
             {summaryLoading && !summaryHasContent ? (
-              <div className="maina-copilot-pane-center-slot">
-                <SectionLoading label="Generating insight…" />
-              </div>
+              <SectionLoading label="Generating insight…" />
             ) : null}
 
             {summaryErr ? <p className="maina-copilot-error">{summaryErr}</p> : null}
@@ -278,21 +286,21 @@ export function PanelTabPanels(props: PanelTabPanelsProps) {
           aria-labelledby="maina-tab-apply"
           className="maina-copilot-pane maina-copilot-pane--footed"
         >
-          <div className="maina-copilot-pane-body">
+          <div
+            className={`maina-copilot-pane-body${
+              !applyHasOutput || applyBusy ? " maina-copilot-pane-body--center-placeholder" : ""
+            }`}
+          >
             {!applyHasOutput && !applyBusy ? (
-              <CopilotSectionEmpty title={SECTION_APPLY.title} description={SECTION_APPLY.description} />
+              <CopilotEmptyMessage title={SECTION_APPLY.title} description={SECTION_APPLY.description} />
             ) : null}
 
             {applyPhase === "extracting" ? (
-              <div className="maina-copilot-pane-center-slot">
-                <SectionLoading label="Reading the form on the page…" />
-              </div>
+              <SectionLoading label="Reading the form on the page…" />
             ) : null}
 
             {applyPhase === "generating" ? (
-              <div className="maina-copilot-pane-center-slot">
-                <SectionLoading label="Drafting answers…" />
-              </div>
+              <SectionLoading label="Drafting answers…" />
             ) : null}
 
             {!applyBusy && formDraft?.items.length
@@ -336,17 +344,19 @@ export function PanelTabPanels(props: PanelTabPanelsProps) {
           aria-labelledby="maina-tab-match"
           className="maina-copilot-pane maina-copilot-pane--footed"
         >
-          <div className="maina-copilot-pane-body">
+          <div
+            className={`maina-copilot-pane-body${
+              !matchHasContent ? " maina-copilot-pane-body--center-placeholder" : ""
+            }`}
+          >
             {!matchHasContent && !matchLoading ? (
-              <CopilotSectionEmpty title={SECTION_MATCH.title} description={SECTION_MATCH.description} />
+              <CopilotEmptyMessage title={SECTION_MATCH.title} description={SECTION_MATCH.description} />
             ) : null}
 
             {matchErr ? <p className="maina-copilot-error">{matchErr}</p> : null}
 
             {matchLoading && !matchHasContent ? (
-              <div className="maina-copilot-pane-center-slot">
-                <SectionLoading label="Analyzing your resume against this posting…" />
-              </div>
+              <SectionLoading label="Analyzing your resume against this posting…" />
             ) : null}
 
             {matchAnalysis ? <MatchAnalysisView analysis={matchAnalysis} /> : null}
@@ -379,37 +389,35 @@ export function PanelTabPanels(props: PanelTabPanelsProps) {
           id="maina-tabpanel-chat"
           role="tabpanel"
           aria-labelledby="maina-tab-chat"
-          className="maina-chat-tab"
+          className="maina-copilot-pane maina-copilot-pane--footed"
         >
           <div
-            className={`maina-chat-messages maina-chat-messages--scroll ${
-              messages.length === 0 ? "maina-chat-messages--empty" : ""
+            className={`maina-copilot-pane-body maina-chat-messages maina-chat-messages--scroll${
+              messages.length === 0 ? " maina-copilot-pane-body--center-placeholder" : ""
             }`}
           >
-            {messages.length === 0 && (
-              <div className="maina-chat-empty maina-chat-empty--compact maina-chat-empty--centered">
-                <p className="maina-copilot-pane-empty-title">Ask about this job</p>
-                <p className="maina-copilot-pane-empty-desc">
-                  Q&A on the posting and your background — not filling application forms for you.
-                </p>
-              </div>
+            {messages.length === 0 ? (
+              <CopilotEmptyMessage title={SECTION_ASK.title} description={SECTION_ASK.description} />
+            ) : (
+              <>
+                {messages.map((msg, i) => {
+                  const isLastAssistant = msg.role === "assistant" && i === messages.length - 1;
+                  const streamComplete = !(chatLoading && isLastAssistant);
+                  return msg.role === "assistant" ? (
+                    <div key={i} className="maina-turn maina-turn--assistant">
+                      <ChatAssistantBubble content={msg.content} streamComplete={streamComplete} />
+                    </div>
+                  ) : (
+                    <div key={i} className="maina-turn maina-turn--user">
+                      <div className="maina-msg maina-msg--user">
+                        <div className="maina-msg-content">{msg.content}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+                <div ref={chatEndRef} />
+              </>
             )}
-            {messages.map((msg, i) => {
-              const isLastAssistant = msg.role === "assistant" && i === messages.length - 1;
-              const streamComplete = !(chatLoading && isLastAssistant);
-              return msg.role === "assistant" ? (
-                <div key={i} className="maina-turn maina-turn--assistant">
-                  <ChatAssistantBubble content={msg.content} streamComplete={streamComplete} />
-                </div>
-              ) : (
-                <div key={i} className="maina-turn maina-turn--user">
-                  <div className="maina-msg maina-msg--user">
-                    <div className="maina-msg-content">{msg.content}</div>
-                  </div>
-                </div>
-              );
-            })}
-            <div ref={chatEndRef} />
           </div>
         </div>
       )}

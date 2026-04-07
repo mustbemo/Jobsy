@@ -1,35 +1,55 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { getApiKey, hasApiKey } from "./lib/storage";
-import { testConnection } from "./lib/openrouter";
+import { MSG } from "./lib/messages";
+
+const OPENROUTER_KEY = "maina_ext_openrouter_key";
 
 type Status = "idle" | "testing" | "connected" | "error";
 
 function Popup() {
   const [status, setStatus] = useState<Status>("idle");
   const [errorMsg, setErrorMsg] = useState("");
-  const keyConfigured = hasApiKey();
+  const [hasKey, setHasKey] = useState(false);
+  const [keyInput, setKeyInput] = useState("");
+
+  useEffect(() => {
+    chrome.storage.local.get(OPENROUTER_KEY, (items) => {
+      const v = items[OPENROUTER_KEY];
+      const ok = typeof v === "string" && v.trim().length > 0;
+      setHasKey(ok);
+      if (ok) setKeyInput(v);
+    });
+  }, []);
 
   async function handleTest() {
-    const apiKey = getApiKey();
+    const apiKey = keyInput.trim();
     if (!apiKey) {
       setStatus("error");
-      setErrorMsg("No API key found. Add OPENROUTER_API_KEY to .env and rebuild.");
+      setErrorMsg("Paste your OpenRouter API key (set it in the side panel on Wellfound, or here).");
       return;
     }
 
     setStatus("testing");
     setErrorMsg("");
     try {
-      await testConnection(apiKey);
+      const res = await chrome.runtime.sendMessage({ type: MSG.OPENROUTER_TEST, apiKey });
+      if (!res?.ok) {
+        setStatus("error");
+        setErrorMsg(res?.message ?? "Connection failed");
+        return;
+      }
+      await new Promise<void>((resolve, reject) => {
+        chrome.storage.local.set({ [OPENROUTER_KEY]: apiKey }, () => {
+          if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+          else resolve();
+        });
+      });
+      setHasKey(true);
       setStatus("connected");
       setTimeout(() => setStatus("idle"), 3000);
     } catch (err) {
       setStatus("error");
-      const message = err && typeof err === "object" && "message" in err
-        ? (err as { message: string }).message
-        : "Connection failed";
-      setErrorMsg(message);
+      setErrorMsg(err instanceof Error ? err.message : "Connection failed");
     }
   }
 
@@ -44,36 +64,44 @@ function Popup() {
       </header>
 
       <section className="popup-section">
-        <div className={`popup-key-status ${keyConfigured ? "popup-key-status--ok" : "popup-key-status--missing"}`}>
+        <div className={`popup-key-status ${hasKey ? "popup-key-status--ok" : "popup-key-status--missing"}`}>
           <span className="popup-key-dot" />
-          <span>{keyConfigured ? "API key configured" : "API key missing"}</span>
+          <span>{hasKey ? "OpenRouter key in storage" : "No key in storage yet"}</span>
         </div>
 
-        {!keyConfigured && (
-          <p className="popup-hint">
-            Add <code>OPENROUTER_API_KEY</code> to your <code>.env</code> file and run <code>npm run build:extension</code>
-          </p>
-        )}
+        <p className="popup-hint">
+          Prefer signing in from the <strong>side panel</strong> on a Wellfound job page (Alt+Shift+M). You can also
+          paste a key here to store it locally.
+        </p>
+
+        <label className="popup-label" htmlFor="or-key">
+          OpenRouter API key
+        </label>
+        <input
+          id="or-key"
+          type="password"
+          className="popup-input"
+          value={keyInput}
+          onChange={(e) => setKeyInput(e.target.value)}
+          placeholder="sk-or-…"
+          autoComplete="off"
+        />
 
         <button
           className="popup-btn popup-btn--primary"
-          onClick={handleTest}
-          disabled={status === "testing" || !keyConfigured}
+          onClick={() => void handleTest()}
+          disabled={status === "testing"}
         >
-          {status === "testing" ? "Testing..." : status === "connected" ? "Connected!" : "Test Connection"}
+          {status === "testing" ? "Testing…" : status === "connected" ? "Saved!" : "Test & save key"}
         </button>
 
-        {status === "error" && errorMsg && (
-          <div className="popup-error">{errorMsg}</div>
-        )}
+        {status === "error" && errorMsg && <div className="popup-error">{errorMsg}</div>}
 
-        {status === "connected" && (
-          <div className="popup-success">API key is valid and working.</div>
-        )}
+        {status === "connected" && <div className="popup-success">Key is valid and saved locally.</div>}
       </section>
 
       <footer className="popup-footer">
-        <p className="popup-shortcut">Option+Shift+M to toggle sidebar</p>
+        <p className="popup-shortcut">Alt+Shift+M toggles the sidebar on Wellfound</p>
       </footer>
     </div>
   );

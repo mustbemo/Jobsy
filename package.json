@@ -8,12 +8,20 @@
     "build:extension": "node scripts/build-extension.mjs",
     "build:all": "npm run build && npm run build:extension",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "dotenv -e .env -- drizzle-kit migrate",
+    "db:push": "dotenv -e .env -- drizzle-kit push"
   },
   "dependencies": {
     "@t3-oss/env-nextjs": "^0.13.11",
+    "bcryptjs": "^3.0.3",
+    "better-auth": "^1.5.6",
+    "drizzle-orm": "^0.45.2",
+    "jose": "^6.2.2",
     "marked": "^17.0.5",
     "next": "16.1.6",
+    "pg": "^8.20.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "zod": "^4.3.6"
@@ -21,10 +29,14 @@
   "devDependencies": {
     "@tailwindcss/cli": "^4.2.0",
     "@tailwindcss/postcss": "^4",
+    "@types/bcryptjs": "^2.4.6",
     "@types/chrome": "^0.1.38",
     "@types/node": "^20",
+    "@types/pg": "^8.20.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "dotenv-cli": "^11.0.0",
+    "drizzle-kit": "^0.31.10",
     "esbuild": "^0.27.3",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",

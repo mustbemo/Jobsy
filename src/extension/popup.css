@@ -136,6 +136,25 @@ body {
   font-size: 11px;
 }
 
+.popup-label {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-700);
+}
+
+.popup-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  border: 1px solid var(--gray-200);
+  border-radius: 8px;
+  font-family: ui-monospace, monospace;
+}
+
 .popup-btn {
   flex: 1;
   padding: 9px 12px;

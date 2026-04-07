@@ -3,8 +3,12 @@
   "name": "Maina",
   "description": "AI-powered job analysis and auto-apply for Wellfound",
   "version": "0.1.0",
-  "permissions": ["storage", "tabs", "activeTab"],
-  "host_permissions": ["https://wellfound.com/*"],
+  "permissions": ["storage", "tabs", "activeTab", "scripting", "windows"],
+  "host_permissions": [
+    "https://wellfound.com/*",
+    "http://localhost:3000/*",
+    "http://127.0.0.1:3000/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },

@@ -6,6 +6,14 @@ export const MSG = {
   EXTRACT_APPLY_FIELDS: "MAINA_EXTRACT_APPLY_FIELDS",
   APPLY_FIELDS_RESULT: "MAINA_APPLY_FIELDS_RESULT",
   FILL_APPLY_FIELDS: "MAINA_FILL_APPLY_FIELDS",
+  OPEN_WEB_TAB: "MAINA_OPEN_WEB_TAB",
+  /** Ask the service worker to test an OpenRouter key (avoids CORS). */
+  OPENROUTER_TEST: "MAINA_OPENROUTER_TEST",
+  /** Proxy Maina API through the service worker (required on https pages → http localhost; avoids CORS). */
+  MAINA_API_REQUEST: "MAINA_MAINA_API_REQUEST",
+  /** Service worker notifies Wellfound tabs to reload account snapshot from storage. */
+  BROADCAST_ACCOUNT_UPDATED: "MAINA_BROADCAST_ACCOUNT_UPDATED",
+  MAINA_ACCOUNT_UPDATED: "MAINA_ACCOUNT_UPDATED",
 } as const;
 
 export type TabUrlChangedMessage = {

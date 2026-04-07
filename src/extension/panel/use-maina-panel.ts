@@ -7,13 +7,50 @@ import {
   buildMatchCopilotMessages,
 } from "../lib/prompts";
 import { parseApplyAnswersJson } from "../lib/apply-parse";
-import { streamChat } from "../lib/openrouter";
-import { getApiKey } from "../lib/storage";
+import { streamChatViaBackground } from "../lib/openrouter-via-background";
+import { getBuildTimeApiKeyFallback } from "../lib/storage";
 import { getResume } from "../lib/resume";
 import { parseAssistantContent } from "../lib/assistant-parse";
 import { parseMatchAnalysis } from "../lib/match-parse";
+import type { ApplyFormField } from "../lib/extractor";
 import type { ApplyDraftItem, JobData, ChatMessage, MatchAnalysis } from "../lib/types";
 import type { TabId } from "./tab-config";
+import { broadcastAccountUpdated } from "../lib/account-broadcast";
+import {
+  clearMainaUserStorage,
+  clearVaultPasswordSession,
+  loadMainaUserSnapshot,
+  loadVaultPasswordForSession,
+  saveMainaSession,
+  saveOnboardingCompleteLocal,
+  saveOpenRouterKeyLocal,
+  saveVaultPasswordSession,
+} from "../lib/maina-user-storage";
+import {
+  mainaApiGetVault,
+  mainaApiLogin,
+  mainaApiLogout,
+  mainaApiPutVault,
+  mainaApiRegister,
+} from "../lib/maina-api-client";
+import { encryptVault, decryptVault } from "../lib/vault-crypto";
+import {
+  defaultVault,
+  normalizeMainaVault,
+  type MainaVaultV1,
+} from "../lib/maina-vault-types";
+import type { OnboardingFormSnapshot } from "../../lib/onboarding-dev-prefill";
+import { emptyOnboardingFormSnapshot } from "../../lib/onboarding-dev-prefill";
+import { sendRuntimeMessage } from "../lib/runtime-messaging";
+
+function raceTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => {
+      setTimeout(() => reject(new Error("timeout")), ms);
+    }),
+  ]);
+}
 
 export function useMainaPanel(embedded: boolean) {
   const [jobData, setJobData] = useState<JobData | null>(null);
@@ -37,6 +74,25 @@ export function useMainaPanel(embedded: boolean) {
   const [inputValue, setInputValue] = useState("");
   const [globalErr, setGlobalErr] = useState("");
 
+  const [accountLoading, setAccountLoading] = useState(true);
+  const [accountUsername, setAccountUsername] = useState<string | null>(null);
+  const [mainaSessionToken, setMainaSessionToken] = useState<string | null>(null);
+  const [openRouterKeyState, setOpenRouterKeyState] = useState<string | null>(null);
+  const [onboardingComplete, setOnboardingComplete] = useState(false);
+  const [vaultResumeSnippet, setVaultResumeSnippet] = useState("");
+  const [postLoginNeedsVault, setPostLoginNeedsVault] = useState(false);
+  const [connectGateError, setConnectGateError] = useState("");
+  const [onboardingVaultUnlocked, setOnboardingVaultUnlocked] = useState(false);
+  const [onboardingWizardBoot, setOnboardingWizardBoot] = useState<{
+    snapshot: OnboardingFormSnapshot;
+    step: number;
+    maxUnlocked: number;
+  } | null>(null);
+  const [vaultHydratePending, setVaultHydratePending] = useState(false);
+
+  /** Password kept only until onboarding finishes or sign-out (for encrypting vault uploads). */
+  const passwordForVaultRef = useRef<string | null>(null);
+
   const abortRef = useRef<AbortController | null>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -54,29 +110,398 @@ export function useMainaPanel(embedded: boolean) {
     setGlobalErr("");
   }, [jobKey]);
 
-  const fetchJobData = useCallback(() => {
-    chrome.runtime
-      .sendMessage({ type: MSG.GET_JOB_DATA })
-      .then((res) => {
-        if (res?.data) {
-          setJobData(res.data);
-          setPageUrl(res.data.url ?? "");
+  const prevSnapshotTokenRef = useRef<string | null>(null);
+
+  const applyLocalSnapshot = useCallback(async () => {
+    const s = await loadMainaUserSnapshot();
+    const fallback = getBuildTimeApiKeyFallback();
+    const key = s.openRouterKey?.trim() ? s.openRouterKey : fallback || null;
+    const token = s.sessionToken?.trim() ? s.sessionToken : null;
+    const user = s.sessionToken?.trim() && s.username?.trim() ? s.username.trim() : null;
+
+    const sessionChanged = token !== prevSnapshotTokenRef.current;
+    prevSnapshotTokenRef.current = token;
+
+    setMainaSessionToken(token);
+    setAccountUsername(user);
+    setOpenRouterKeyState(key);
+    setOnboardingComplete(s.onboardingComplete);
+    setPostLoginNeedsVault(false);
+
+    if (!token || sessionChanged) {
+      passwordForVaultRef.current = null;
+      setOnboardingVaultUnlocked(false);
+      setOnboardingWizardBoot(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void (async () => {
+      setAccountLoading(true);
+      await applyLocalSnapshot();
+      setAccountLoading(false);
+    })();
+  }, [applyLocalSnapshot]);
+
+  useEffect(() => {
+    function onVisibility() {
+      if (document.visibilityState === "visible") void applyLocalSnapshot();
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [applyLocalSnapshot]);
+
+  const extensionFullSignOut = useCallback(
+    async (sessionToken: string | null, opts?: { fireAndForgetLogout?: boolean }) => {
+      setConnectGateError("");
+      setOnboardingVaultUnlocked(false);
+      setOnboardingWizardBoot(null);
+      await clearMainaUserStorage();
+      passwordForVaultRef.current = null;
+      setAccountUsername(null);
+      setMainaSessionToken(null);
+      setOpenRouterKeyState(null);
+      setOnboardingComplete(false);
+      setVaultResumeSnippet("");
+      setPostLoginNeedsVault(false);
+      if (sessionToken) {
+        if (opts?.fireAndForgetLogout) {
+          void mainaApiLogout(sessionToken).catch(() => {});
         } else {
-          setJobData(null);
+          try {
+            await Promise.race([
+              mainaApiLogout(sessionToken),
+              new Promise<void>((r) => setTimeout(r, 8000)),
+            ]);
+          } catch {
+            /* ignore */
+          }
         }
-      })
-      .catch(() => setJobData(null));
+      }
+      broadcastAccountUpdated();
+    },
+    [],
+  );
+
+  const signOutAccount = useCallback(() => {
+    void (async () => {
+      const snap = await loadMainaUserSnapshot();
+      await extensionFullSignOut(snap.sessionToken);
+    })();
+  }, [extensionFullSignOut]);
+
+  useEffect(() => {
+    if (accountLoading) return;
+    if (!accountUsername || !mainaSessionToken) return;
+    if (onboardingComplete) return;
+    if (onboardingVaultUnlocked) {
+      setVaultHydratePending(false);
+      return;
+    }
+
+    let cancelled = false;
+    const token = mainaSessionToken;
+    const user = accountUsername;
+
+    setVaultHydratePending(true);
+
+    void (async () => {
+      try {
+        let pwd: string | null;
+        try {
+          pwd = await raceTimeout(loadVaultPasswordForSession(user), 5000);
+        } catch {
+          pwd = null;
+        }
+        if (cancelled) return;
+        if (!pwd) {
+          // No vault password available (session storage cleared or inaccessible).
+          // Don't nuke the session — just leave the UI in a "vault locked" state
+          // so the user can log out and back in manually without affecting other tabs.
+          return;
+        }
+        try {
+          const { encryptedPayload } = await raceTimeout(mainaApiGetVault(token), 15000);
+          if (cancelled) return;
+          if (!encryptedPayload) {
+            passwordForVaultRef.current = pwd;
+            setPostLoginNeedsVault(true);
+            setOpenRouterKeyState(null);
+            setOnboardingVaultUnlocked(true);
+            setOnboardingWizardBoot({
+              snapshot: emptyOnboardingFormSnapshot(),
+              step: 0,
+              maxUnlocked: 0,
+            });
+            return;
+          }
+          const rawVault = await decryptVault(pwd, user, encryptedPayload);
+          const vault = normalizeMainaVault(rawVault);
+          await saveOpenRouterKeyLocal(vault.openRouterKey);
+          await saveOnboardingCompleteLocal(vault.onboardingComplete);
+          if (cancelled) return;
+          setOpenRouterKeyState(vault.openRouterKey);
+          setOnboardingComplete(vault.onboardingComplete);
+          const summary =
+            vault.candidateProfile?.basics.summary?.trim() || vault.resumeSnippet?.trim() || "";
+          setVaultResumeSnippet(summary);
+          setPostLoginNeedsVault(false);
+          if (!vault.onboardingComplete) {
+            passwordForVaultRef.current = pwd;
+            setOnboardingVaultUnlocked(true);
+            setOnboardingWizardBoot({
+              snapshot: vault.candidateProfile ?? emptyOnboardingFormSnapshot(),
+              step: vault.candidateWizardStep ?? 0,
+              maxUnlocked: vault.candidateWizardMaxUnlocked ?? 0,
+            });
+          } else {
+            passwordForVaultRef.current = null;
+            await clearVaultPasswordSession();
+            setOnboardingVaultUnlocked(false);
+            setOnboardingWizardBoot(null);
+          }
+        } catch {
+          await clearVaultPasswordSession();
+        }
+      } finally {
+        if (!cancelled) setVaultHydratePending(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      setVaultHydratePending(false);
+    };
+  }, [
+    accountLoading,
+    accountUsername,
+    mainaSessionToken,
+    onboardingComplete,
+    onboardingVaultUnlocked,
+    extensionFullSignOut,
+  ]);
+
+  const submitRegister = useCallback(
+    async (username: string, password: string, confirm: string, openRouterKey: string) => {
+      setConnectGateError("");
+      if (password !== confirm) {
+        setConnectGateError("Passwords do not match.");
+        return;
+      }
+      try {
+        const { token, username: u } = await mainaApiRegister(username, password);
+        await saveMainaSession(token, u);
+        await saveOpenRouterKeyLocal(openRouterKey.trim());
+        await saveOnboardingCompleteLocal(false);
+        const vault = normalizeMainaVault(defaultVault(openRouterKey.trim()));
+        const enc = await encryptVault(password, u, vault);
+        await mainaApiPutVault(token, enc);
+        passwordForVaultRef.current = password;
+        setMainaSessionToken(token);
+        setAccountUsername(u);
+        setOpenRouterKeyState(openRouterKey.trim());
+        setOnboardingComplete(false);
+        setVaultResumeSnippet("");
+        setOnboardingVaultUnlocked(true);
+        setOnboardingWizardBoot({
+          snapshot: vault.candidateProfile ?? emptyOnboardingFormSnapshot(),
+          step: vault.candidateWizardStep ?? 0,
+          maxUnlocked: vault.candidateWizardMaxUnlocked ?? 0,
+        });
+        await saveVaultPasswordSession(u, password);
+        broadcastAccountUpdated();
+      } catch (e) {
+        setConnectGateError(e instanceof Error ? e.message : "Could not create account.");
+      }
+    },
+    [],
+  );
+
+  const submitLogin = useCallback(async (username: string, password: string) => {
+    setConnectGateError("");
+    try {
+      const { token, username: u } = await mainaApiLogin(username, password);
+      await saveMainaSession(token, u);
+      const { encryptedPayload } = await mainaApiGetVault(token);
+      if (!encryptedPayload) {
+        passwordForVaultRef.current = password;
+        setMainaSessionToken(token);
+        setAccountUsername(u);
+        setPostLoginNeedsVault(true);
+        setOpenRouterKeyState(null);
+        setOnboardingComplete(false);
+        setOnboardingVaultUnlocked(true);
+        setOnboardingWizardBoot({
+          snapshot: emptyOnboardingFormSnapshot(),
+          step: 0,
+          maxUnlocked: 0,
+        });
+        await saveVaultPasswordSession(u, password);
+        broadcastAccountUpdated();
+        return;
+      }
+      const rawVault = await decryptVault(password, u, encryptedPayload);
+      const vault = normalizeMainaVault(rawVault);
+      await saveOpenRouterKeyLocal(vault.openRouterKey);
+      await saveOnboardingCompleteLocal(vault.onboardingComplete);
+      setMainaSessionToken(token);
+      setAccountUsername(u);
+      setOpenRouterKeyState(vault.openRouterKey);
+      setOnboardingComplete(vault.onboardingComplete);
+      const summary =
+        vault.candidateProfile?.basics.summary?.trim() || vault.resumeSnippet?.trim() || "";
+      setVaultResumeSnippet(summary);
+      setPostLoginNeedsVault(false);
+      if (!vault.onboardingComplete) {
+        passwordForVaultRef.current = password;
+        setOnboardingVaultUnlocked(true);
+        setOnboardingWizardBoot({
+          snapshot: vault.candidateProfile ?? emptyOnboardingFormSnapshot(),
+          step: vault.candidateWizardStep ?? 0,
+          maxUnlocked: vault.candidateWizardMaxUnlocked ?? 0,
+        });
+        await saveVaultPasswordSession(u, password);
+      } else {
+        passwordForVaultRef.current = null;
+        setOnboardingVaultUnlocked(false);
+        setOnboardingWizardBoot(null);
+        await clearVaultPasswordSession();
+      }
+      broadcastAccountUpdated();
+    } catch (e) {
+      setConnectGateError(e instanceof Error ? e.message : "Login failed.");
+    }
+  }, []);
+
+  const submitVaultRecovery = useCallback(
+    async (openRouterKey: string) => {
+      setConnectGateError("");
+      const pwd = passwordForVaultRef.current;
+      const token = mainaSessionToken;
+      const user = accountUsername;
+      if (!pwd || !token || !user) {
+        setConnectGateError("Session expired. Please log in again.");
+        return;
+      }
+      try {
+        const vault = normalizeMainaVault(defaultVault(openRouterKey.trim()));
+        const enc = await encryptVault(pwd, user, vault);
+        await mainaApiPutVault(token, enc);
+        await saveOpenRouterKeyLocal(openRouterKey.trim());
+        setOpenRouterKeyState(openRouterKey.trim());
+        setPostLoginNeedsVault(false);
+        passwordForVaultRef.current = pwd;
+        setOnboardingVaultUnlocked(true);
+        setOnboardingWizardBoot({
+          snapshot: vault.candidateProfile ?? emptyOnboardingFormSnapshot(),
+          step: vault.candidateWizardStep ?? 0,
+          maxUnlocked: vault.candidateWizardMaxUnlocked ?? 0,
+        });
+        await saveVaultPasswordSession(user, pwd);
+        broadcastAccountUpdated();
+      } catch (e) {
+        setConnectGateError(e instanceof Error ? e.message : "Could not save your key.");
+      }
+    },
+    [mainaSessionToken, accountUsername],
+  );
+
+  const persistOnboardingWizard = useCallback(
+    async (args: {
+      nextStep: number;
+      maxUnlocked: number;
+      snapshot: OnboardingFormSnapshot;
+    }) => {
+      const pwd = passwordForVaultRef.current;
+      const token = mainaSessionToken;
+      const user = accountUsername;
+      const key = openRouterKeyState ?? getBuildTimeApiKeyFallback();
+      if (!pwd || !token || !user || !key) {
+        throw new Error("Missing session or API key. Log in again.");
+      }
+      const vault: MainaVaultV1 = normalizeMainaVault({
+        v: 1,
+        openRouterKey: key,
+        onboardingComplete: false,
+        headline: args.snapshot.basics.headline.trim(),
+        resumeSnippet: args.snapshot.basics.summary.trim(),
+        candidateProfile: args.snapshot,
+        candidateWizardStep: args.nextStep,
+        candidateWizardMaxUnlocked: args.maxUnlocked,
+      });
+      const enc = await encryptVault(pwd, user, vault);
+      await mainaApiPutVault(token, enc);
+      broadcastAccountUpdated();
+    },
+    [mainaSessionToken, accountUsername, openRouterKeyState],
+  );
+
+  const completeOnboardingWizard = useCallback(
+    async (snapshot: OnboardingFormSnapshot) => {
+      setConnectGateError("");
+      const pwd = passwordForVaultRef.current;
+      const token = mainaSessionToken;
+      const user = accountUsername;
+      const key = openRouterKeyState ?? getBuildTimeApiKeyFallback();
+      if (!pwd || !token || !user || !key) {
+        setConnectGateError("Missing session or API key. Log in again.");
+        return;
+      }
+      try {
+        const headline = snapshot.basics.headline.trim();
+        const summary = snapshot.basics.summary.trim();
+        const vault: MainaVaultV1 = normalizeMainaVault({
+          v: 1,
+          openRouterKey: key,
+          onboardingComplete: true,
+          headline,
+          resumeSnippet: summary,
+          candidateProfile: snapshot,
+          candidateWizardStep: 5,
+          candidateWizardMaxUnlocked: 5,
+        });
+        const enc = await encryptVault(pwd, user, vault);
+        await mainaApiPutVault(token, enc);
+        await saveOnboardingCompleteLocal(true);
+        setOnboardingComplete(true);
+        setVaultResumeSnippet(summary);
+        passwordForVaultRef.current = null;
+        setOnboardingWizardBoot(null);
+        setOnboardingVaultUnlocked(false);
+        await clearVaultPasswordSession();
+        broadcastAccountUpdated();
+      } catch (e) {
+        setConnectGateError(e instanceof Error ? e.message : "Could not finish setup.");
+      }
+    },
+    [mainaSessionToken, accountUsername, openRouterKeyState],
+  );
+
+  const fetchJobData = useCallback(() => {
+    void (async () => {
+      const res = await sendRuntimeMessage<{ data?: JobData }>({ type: MSG.GET_JOB_DATA });
+      if (res?.data) {
+        setJobData(res.data);
+        setPageUrl(res.data.url ?? "");
+      } else {
+        setJobData(null);
+      }
+    })();
 
     if (embedded) {
       setPageUrl(window.location.href);
       return;
     }
 
-    chrome.tabs?.query({ active: true, lastFocusedWindow: true })
-      .then(([tab]) => {
-        if (tab?.url) setPageUrl(tab.url);
-      })
-      .catch(() => {});
+    // Content scripts have no chrome.tabs; chaining .then on undefined rejects.
+    if (chrome.tabs) {
+      void chrome.tabs
+        .query({ active: true, lastFocusedWindow: true })
+        .then(([tab]) => {
+          if (tab?.url) setPageUrl(tab.url);
+        })
+        .catch(() => {});
+    }
   }, [embedded]);
 
   useEffect(() => {
@@ -92,11 +517,15 @@ export function useMainaPanel(embedded: boolean) {
       if (message?.type === MSG.TAB_URL_CHANGED) {
         if (message.url) setPageUrl(message.url);
         setTimeout(fetchJobData, 800);
+        return;
+      }
+      if (message?.type === MSG.MAINA_ACCOUNT_UPDATED) {
+        void applyLocalSnapshot();
       }
     }
     chrome.runtime.onMessage.addListener(onMessage);
     return () => chrome.runtime.onMessage.removeListener(onMessage);
-  }, [fetchJobData]);
+  }, [fetchJobData, applyLocalSnapshot]);
 
   useEffect(() => {
     if (activeTab !== "chat") return;
@@ -118,23 +547,27 @@ export function useMainaPanel(embedded: boolean) {
   }, [abortActive]);
 
   const ensureApi = useCallback((): string | null => {
-    const k = getApiKey();
+    const k = (openRouterKeyState ?? getBuildTimeApiKeyFallback()).trim();
     if (!k) {
-      setGlobalErr("No API key. Add OPENROUTER_API_KEY to .env and rebuild.");
+      setGlobalErr("Add your OpenRouter API key in the side panel setup.");
       return null;
     }
     setGlobalErr("");
     return k;
-  }, []);
+  }, [openRouterKeyState]);
+
+  const getResumeForPrompt = useCallback(() => {
+    const v = vaultResumeSnippet.trim();
+    if (v) return v;
+    return getResume();
+  }, [vaultResumeSnippet]);
 
   const refreshJob = useCallback(async (): Promise<JobData | null> => {
-    try {
-      const res = await chrome.runtime.sendMessage({ type: MSG.GET_JOB_DATA });
-      if (res?.data) {
-        setJobData(res.data);
-        return res.data as JobData;
-      }
-    } catch { /* ignore */ }
+    const res = await sendRuntimeMessage<{ data?: JobData }>({ type: MSG.GET_JOB_DATA });
+    if (res?.data) {
+      setJobData(res.data);
+      return res.data;
+    }
     return jobData;
   }, [jobData]);
 
@@ -153,7 +586,7 @@ export function useMainaPanel(embedded: boolean) {
     try {
       const msgs = buildJobSummaryCopilotMessages(job);
       let acc = "";
-      for await (const chunk of streamChat(apiKey, msgs, ctrl.signal)) {
+      for await (const chunk of streamChatViaBackground(apiKey, msgs, ctrl.signal)) {
         if (chunk.done) break;
         acc += chunk.content;
         setSummaryText(acc);
@@ -181,10 +614,10 @@ export function useMainaPanel(embedded: boolean) {
     setMatchText("");
     const ctrl = newAbort();
     try {
-      const resume = getResume();
+      const resume = getResumeForPrompt();
       const msgs = buildMatchCopilotMessages(job, resume);
       let acc = "";
-      for await (const chunk of streamChat(apiKey, msgs, ctrl.signal)) {
+      for await (const chunk of streamChatViaBackground(apiKey, msgs, ctrl.signal)) {
         if (chunk.done) break;
         acc += chunk.content;
         setMatchText(acc);
@@ -197,7 +630,7 @@ export function useMainaPanel(embedded: boolean) {
       setMatchLoading(false);
       abortRef.current = null;
     }
-  }, [ensureApi, jobData, newAbort, refreshJob]);
+  }, [ensureApi, getResumeForPrompt, jobData, newAbort, refreshJob]);
 
   const draftApplyFromForm = useCallback(async () => {
     const apiKey = ensureApi();
@@ -212,20 +645,18 @@ export function useMainaPanel(embedded: boolean) {
 
     type ExtractResult = {
       ok?: boolean;
-      fields?: { index: number; label: string; kind: string; choiceOptions?: string[] }[];
+      fields?: ApplyFormField[];
       message?: string;
     };
 
-    let extractResult: ExtractResult;
-    try {
-      extractResult = await chrome.runtime.sendMessage({ type: MSG.EXTRACT_APPLY_FIELDS });
-    } catch {
+    const extractResult = await sendRuntimeMessage<ExtractResult>({ type: MSG.EXTRACT_APPLY_FIELDS });
+    if (extractResult == null) {
       setGlobalErr("Could not reach the job page.");
       setApplyPhase("idle");
       return;
     }
 
-    if (!extractResult?.ok || !extractResult.fields?.length) {
+    if (!extractResult.ok || !extractResult.fields?.length) {
       setGlobalErr(extractResult?.message ?? "Could not read the apply form.");
       setApplyPhase("idle");
       return;
@@ -233,12 +664,12 @@ export function useMainaPanel(embedded: boolean) {
 
     const fields = extractResult.fields;
     setApplyPhase("generating");
-    const resume = getResume();
+    const resume = getResumeForPrompt();
     const payload = buildApplyFormPrompt(resume, job, fields);
     const ctrl = newAbort();
     let accumulated = "";
     try {
-      for await (const chunk of streamChat(apiKey, payload, ctrl.signal)) {
+      for await (const chunk of streamChatViaBackground(apiKey, payload, ctrl.signal)) {
         if (chunk.done) break;
         accumulated += chunk.content;
       }
@@ -276,21 +707,21 @@ export function useMainaPanel(embedded: boolean) {
       );
     }
     setApplyPhase("idle");
-  }, [ensureApi, jobData, newAbort, refreshJob]);
+  }, [ensureApi, getResumeForPrompt, jobData, newAbort, refreshJob]);
 
   const fillApplyOnPage = useCallback(async () => {
     if (!formDraft?.items.length) return;
     setGlobalErr("");
-    try {
-      const answers = formDraft.items.map((it) => ({ i: it.index, a: it.answer }));
-      const res = (await chrome.runtime.sendMessage({
-        type: MSG.FILL_APPLY_FIELDS,
-        answers,
-      })) as { ok?: boolean; message?: string };
-      if (!res?.ok) setGlobalErr(res?.message ?? "Could not fill the form.");
-    } catch {
+    const answers = formDraft.items.map((it) => ({ i: it.index, a: it.answer }));
+    const res = await sendRuntimeMessage<{ ok?: boolean; message?: string }>({
+      type: MSG.FILL_APPLY_FIELDS,
+      answers,
+    });
+    if (res == null) {
       setGlobalErr("Could not reach the job page.");
+      return;
     }
+    if (!res.ok) setGlobalErr(res.message ?? "Could not fill the form.");
   }, [formDraft]);
 
   const sendChat = useCallback(async (userText: string) => {
@@ -312,7 +743,7 @@ export function useMainaPanel(embedded: boolean) {
       return;
     }
 
-    const resume = getResume();
+    const resume = getResumeForPrompt();
     const historyForPayload = messages;
     const payload = buildJobQaChatPayload(resume, currentJob, historyForPayload, trimmed);
 
@@ -322,7 +753,7 @@ export function useMainaPanel(embedded: boolean) {
 
     let accumulated = "";
     try {
-      for await (const chunk of streamChat(apiKey, payload, ctrl.signal)) {
+      for await (const chunk of streamChatViaBackground(apiKey, payload, ctrl.signal)) {
         if (chunk.done) break;
         accumulated += chunk.content;
         const text = accumulated;
@@ -346,7 +777,7 @@ export function useMainaPanel(embedded: boolean) {
       setChatLoading(false);
       abortRef.current = null;
     }
-  }, [chatLoading, ensureApi, jobData, messages, newAbort, refreshJob]);
+  }, [chatLoading, ensureApi, getResumeForPrompt, jobData, messages, newAbort, refreshJob]);
 
   function autoResizeTextarea() {
     const el = textareaRef.current;
@@ -436,6 +867,11 @@ export function useMainaPanel(embedded: boolean) {
 
   const anyLoading = summaryLoading || matchLoading || chatLoading || applyPhase !== "idle";
 
+  const panelBootLoading = useMemo(
+    () => accountLoading || vaultHydratePending,
+    [accountLoading, vaultHydratePending],
+  );
+
   return {
     jobData,
     pageUrl,
@@ -471,5 +907,18 @@ export function useMainaPanel(embedded: boolean) {
     anyLoading,
     chatEndRef,
     textareaRef,
+    accountLoading,
+    panelBootLoading,
+    accountUsername,
+    onboardingComplete,
+    postLoginNeedsVault,
+    connectGateError,
+    signOutAccount,
+    submitRegister,
+    submitLogin,
+    submitVaultRecovery,
+    persistOnboardingWizard,
+    completeOnboardingWizard,
+    onboardingWizardBoot,
   };
 }

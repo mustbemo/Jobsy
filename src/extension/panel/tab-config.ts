@@ -4,17 +4,17 @@ export const TABS: { id: TabId; label: string; hint: string }[] = [
   {
     id: "summary",
     label: "Insight",
-    hint: "Plain-language overview of this posting",
+    hint: "Plain-English summary of this job posting",
   },
   {
     id: "apply",
     label: "Apply",
-    hint: "Draft replies for application questions on the page",
+    hint: "Suggested answers for this job’s application form",
   },
   {
     id: "match",
     label: "Match",
-    hint: "How your resume lines up with this role",
+    hint: "How your resume lines up with this job",
   },
   {
     id: "chat",

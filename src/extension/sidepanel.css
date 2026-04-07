@@ -97,6 +97,609 @@ body {
   outline-offset: 2px;
 }
 
+.maina-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.maina-account-loading {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, var(--gray-100) 0%, var(--gray-200) 50%, var(--gray-100) 100%);
+  background-size: 200% 100%;
+  animation: maina-shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes maina-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+.maina-sign-in-btn {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--maina-500, #ea580c);
+  background: var(--maina-50, #fff7ed);
+  border: 1px solid var(--maina-200, #fed7aa);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.maina-sign-in-btn:hover {
+  background: #ffedd5;
+  border-color: var(--maina-300, #fdba74);
+}
+
+.maina-sign-in-btn:focus-visible {
+  outline: 2px solid var(--maina-400);
+  outline-offset: 2px;
+}
+
+/* Connect / onboarding gate (popup auth — no iframe) */
+.maina-connect {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px 28px;
+  background: linear-gradient(180deg, #fff 0%, var(--gray-50, #fafafa) 100%);
+}
+
+.maina-connect-card {
+  width: 100%;
+  max-width: 360px;
+  padding: 22px 20px 24px;
+  text-align: left;
+  background: #fff;
+  border: 1px solid var(--gray-100);
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.06);
+}
+
+.maina-connect-card--loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.maina-connect-spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid var(--gray-100);
+  border-top-color: var(--maina-500, #ea580c);
+  animation: maina-spin 0.75s linear infinite;
+}
+
+@keyframes maina-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.maina-connect-kicker {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--maina-600, #ea580c);
+}
+
+.maina-connect-title {
+  margin: 0 0 10px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--gray-900);
+}
+
+.maina-connect-copy {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--gray-600);
+}
+
+.maina-connect-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 12px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--maina-500, #ea580c);
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.35);
+  transition: background 0.15s, transform 0.12s;
+}
+
+.maina-connect-primary:hover {
+  background: var(--maina-600, #c2410c);
+}
+
+.maina-connect-primary:active {
+  transform: scale(0.98);
+}
+
+.maina-connect-primary:focus-visible {
+  outline: 2px solid var(--maina-400);
+  outline-offset: 3px;
+}
+
+.maina-connect-secondary {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gray-600);
+  background: transparent;
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.maina-connect-secondary:hover {
+  background: var(--gray-50);
+  color: var(--gray-900);
+}
+
+.maina-connect-hint {
+  margin: 14px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--gray-500);
+}
+
+.maina-connect-card .maina-connect-title,
+.maina-connect-card .maina-connect-kicker {
+  text-align: center;
+}
+
+.maina-connect-tabs {
+  display: flex;
+  gap: 0;
+  margin: 0 0 16px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--gray-200);
+}
+
+.maina-connect-tab {
+  flex: 1;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gray-600);
+  background: var(--gray-50);
+  border: none;
+  cursor: pointer;
+}
+
+.maina-connect-tab--active {
+  background: #fff;
+  color: var(--maina-600, #c2410c);
+}
+
+.maina-connect-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-700);
+}
+
+.maina-connect-input,
+.maina-connect-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 14px;
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.maina-connect-textarea {
+  resize: vertical;
+  min-height: 88px;
+}
+
+.maina-connect-error {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: #b91c1c;
+}
+
+/* Extension onboarding wizard (multi-step profile) */
+.maina-onboarding-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: linear-gradient(180deg, #fff 0%, var(--gray-50, #fafafa) 100%);
+}
+
+.maina-onboarding-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 16px 8px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.maina-onboarding-header {
+  margin-bottom: 12px;
+}
+
+.maina-onboarding-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.maina-onboarding-signout {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gray-600);
+  background: transparent;
+  border: 1px solid var(--gray-200);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.maina-onboarding-signout:hover {
+  background: var(--gray-50);
+  color: var(--gray-900);
+}
+
+.maina-onboarding-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.maina-onboarding-pill {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--gray-200);
+  background: #fff;
+  color: var(--gray-500);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.maina-onboarding-pill--done {
+  background: var(--maina-50, #fff7ed);
+  color: var(--maina-800, #9a3412);
+  border-color: var(--maina-200, #fed7aa);
+}
+
+.maina-onboarding-pill--active {
+  background: var(--maina-500, #f97316);
+  color: #fff;
+  border-color: var(--maina-500, #f97316);
+}
+
+.maina-onboarding-pill--locked:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.maina-onboarding-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.maina-onboarding-section--loose {
+  gap: 14px;
+}
+
+.maina-connect-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 360px) {
+  .maina-connect-grid2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.maina-onboarding-grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+@media (max-width: 400px) {
+  .maina-onboarding-grid3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.maina-connect-label--full {
+  grid-column: 1 / -1;
+}
+
+.maina-onboarding-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--gray-700);
+}
+
+.maina-onboarding-card {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gray-100);
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.maina-onboarding-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.maina-onboarding-card-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-800);
+}
+
+.maina-onboarding-remove {
+  margin: 0;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: #b91c1c;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.maina-onboarding-add {
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--maina-600, #ea580c);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-align: left;
+}
+
+.maina-onboarding-textarea-tall {
+  min-height: 120px;
+}
+
+.maina-onboarding-review {
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--gray-100);
+  background: #fffaf5;
+  font-size: 13px;
+  color: var(--gray-800);
+  line-height: 1.45;
+}
+
+.maina-onboarding-review-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gray-900);
+}
+
+.maina-onboarding-review-label {
+  font-weight: 600;
+  color: var(--gray-700);
+}
+
+.maina-onboarding-footer {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--gray-100);
+  background: #fff;
+}
+
+.maina-onboarding-back {
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gray-600);
+  background: transparent;
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.maina-onboarding-back:hover:not(:disabled) {
+  background: var(--gray-50);
+}
+
+.maina-onboarding-back:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.maina-onboarding-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.maina-account-menu {
+  position: relative;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.maina-account-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 160px;
+  padding: 2px 6px 2px 2px;
+  margin: 0;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.maina-account-trigger:hover {
+  background: var(--gray-100);
+}
+
+.maina-account-trigger:focus-visible {
+  outline: 2px solid var(--maina-400);
+  outline-offset: 2px;
+}
+
+.maina-account-avatar {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--maina-100, #ffedd5);
+}
+
+.maina-account-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.maina-account-avatar-fallback {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--maina-600, #ea580c);
+  line-height: 1;
+}
+
+.maina-account-trigger-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-800);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.maina-account-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 100000;
+  min-width: 200px;
+  padding: 8px 0;
+  background: #fff;
+  border: 1px solid var(--gray-100);
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(15, 23, 42, 0.12);
+}
+
+.maina-account-dropdown-meta {
+  padding: 4px 12px 8px;
+  border-bottom: 1px solid var(--gray-100);
+}
+
+.maina-account-dropdown-name {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-900);
+}
+
+.maina-account-dropdown-email {
+  display: block;
+  font-size: 11px;
+  color: var(--gray-500);
+  word-break: break-all;
+  margin-top: 2px;
+}
+
+.maina-account-dropdown-action {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--gray-800);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.maina-account-dropdown-action:hover {
+  background: var(--gray-50);
+}
+
+.maina-account-dropdown-action:focus-visible {
+  outline: none;
+  background: var(--gray-100);
+}
+
 /* Job context — compact, neutral */
 .maina-job-context {
   display: flex;
@@ -348,23 +951,23 @@ body {
   flex-direction: column;
 }
 
-/* Centered empty / loading (matches chat tab vertical centering) */
-.maina-copilot-pane-center-slot {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+/* Vertically center placeholder copy + loading (Insight / Apply / Match / Ask) */
+.maina-copilot-pane-body--center-placeholder {
   justify-content: center;
+  align-items: center;
+}
+
+.maina-copilot-empty-message {
   text-align: center;
-  padding: 32px 16px;
-  min-height: min(52vh, 420px);
+  padding: 20px 16px;
+  max-width: 100%;
 }
 
 .maina-copilot-pane-empty-title {
   font-size: 15px;
   font-weight: 600;
   color: var(--gray-800);
-  margin: 0 0 8px;
+  margin: 0 auto 8px;
   letter-spacing: -0.02em;
   line-height: 1.3;
   max-width: 280px;
@@ -375,7 +978,7 @@ body {
   color: var(--gray-500);
   line-height: 1.55;
   max-width: 280px;
-  margin: 0;
+  margin: 0 auto;
 }
 
 .maina-copilot-pane-fill {
@@ -470,7 +1073,7 @@ body {
   opacity: 0.95;
 }
 
-.maina-copilot-pane-center-slot .maina-section-loading {
+.maina-copilot-pane-body--center-placeholder .maina-section-loading {
   min-height: 0;
   padding: 0;
 }
@@ -1124,37 +1727,11 @@ body {
   margin-bottom: 14px;
 }
 
-.maina-chat-tab {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  flex: 1;
-  height: 100%;
-}
-
 .maina-chat-messages--scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 12px 14px 16px;
-}
-
-.maina-chat-messages--empty {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.maina-chat-empty--compact {
-  padding: 20px 8px;
-}
-
-.maina-chat-empty--centered {
-  flex-shrink: 0;
-}
-
-.maina-chat-empty--compact .maina-chat-empty-sub {
-  max-width: 280px;
 }
 
 .maina-bottom--tabs {
