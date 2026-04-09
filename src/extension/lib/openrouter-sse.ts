@@ -1,5 +1,21 @@
 import type { OpenRouterError, StreamChunk } from "./types";
 
+const FREE_MODELS = [
+  "arcee-ai/trinity-large-preview:free",
+  "stepfun/step-3.5-flash:free",
+  "z-ai/glm-4.5-air:free",
+  "nvidia/nemotron-3-nano-30b-a3b:free",
+  "qwen/qwen3-vl-235b-a22b-thinking",
+  "qwen/qwen3-vl-30b-a3b-thinking",
+];
+
+const CHEAP_FAST_MODELS = [
+  "google/gemini-2.5-flash-lite",
+  "openai/gpt-4o-mini",
+  "deepseek/deepseek-v3.2",
+  "xiaomi/mimo-v2-flash",
+];
+
 /** Shared SSE parser for OpenRouter streaming responses (used in panel or service worker). */
 export async function* iterateOpenRouterSse(
   reader: ReadableStreamDefaultReader<Uint8Array>,
@@ -32,7 +48,9 @@ export async function* iterateOpenRouterSse(
         }
 
         try {
-          const parsed = JSON.parse(data) as { choices?: { delta?: { content?: string } }[] };
+          const parsed = JSON.parse(data) as {
+            choices?: { delta?: { content?: string } }[];
+          };
           const content = parsed.choices?.[0]?.delta?.content;
           if (typeof content === "string" && content.length > 0) {
             yield { content, done: false };
@@ -53,9 +71,13 @@ export type OpenRouterChatMessage = {
 };
 
 export const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-export const OPENROUTER_MODEL = "anthropic/claude-sonnet-4";
+export const OPENROUTER_MODEL =
+  FREE_MODELS[Math.floor(Math.random() * FREE_MODELS.length)];
 
-export function classifyOpenRouterError(status: number, body: string): OpenRouterError {
+export function classifyOpenRouterError(
+  status: number,
+  body: string,
+): OpenRouterError {
   if (status === 401 || status === 403)
     return {
       kind: "auth",
@@ -63,7 +85,11 @@ export function classifyOpenRouterError(status: number, body: string): OpenRoute
       retryable: false,
     };
   if (status === 429)
-    return { kind: "rate-limit", message: "Rate limited. Retrying shortly...", retryable: true };
+    return {
+      kind: "rate-limit",
+      message: "Rate limited. Retrying shortly...",
+      retryable: true,
+    };
   if (status >= 500)
     return {
       kind: "model",
