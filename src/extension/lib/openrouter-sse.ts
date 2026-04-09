@@ -16,6 +16,15 @@ const CHEAP_FAST_MODELS = [
   "xiaomi/mimo-v2-flash",
 ];
 
+const EXPENSIVE_SMART_MODELS = [
+  "anthropic/claude-sonnet-4",
+  "anthropic/claude-3.5-sonnet",
+  "google/gemini-2.5-flash-lite",
+  "openai/gpt-4o-mini",
+  "deepseek/deepseek-v3.2",
+  "xiaomi/mimo-v2-flash",
+];
+
 /** Shared SSE parser for OpenRouter streaming responses (used in panel or service worker). */
 export async function* iterateOpenRouterSse(
   reader: ReadableStreamDefaultReader<Uint8Array>,
