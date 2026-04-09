@@ -6,7 +6,7 @@ import {
   buildJobSummaryCopilotMessages,
   buildMatchCopilotMessages,
 } from "../lib/prompts";
-import { parseApplyAnswersJson } from "../lib/apply-parse";
+import { parseApplyAnswersJson, parseApplyAnswersPartial } from "../lib/apply-parse";
 import { mapExtensionRuntimeUnknown } from "../lib/extension-context";
 import { streamChatViaBackground } from "../lib/openrouter-via-background";
 import { getBuildTimeApiKeyFallback } from "../lib/storage";
@@ -819,6 +819,8 @@ export function useMainaPanel(embedded: boolean) {
 
     const fields = extractResult.fields;
     setApplyPhase("generating");
+    setFormDraft(null);
+    setFormDraftRaw("");
     const resume = getResumeForPrompt();
     const payload = buildApplyFormPrompt(resume, job, fields);
     const ctrl = newAbort();
@@ -827,6 +829,15 @@ export function useMainaPanel(embedded: boolean) {
       for await (const chunk of streamChatViaBackground(apiKey, payload, ctrl.signal)) {
         if (chunk.done) break;
         accumulated += chunk.content;
+        const partialRows = parseApplyAnswersPartial(accumulated).sort((a, b) => a.i - b.i);
+        if (partialRows.length > 0) {
+          const partialItems: ApplyDraftItem[] = partialRows.map((row) => ({
+            index: row.i,
+            label: fields[row.i]?.label ?? `Field ${row.i}`,
+            answer: row.a,
+          }));
+          setFormDraft({ items: partialItems });
+        }
       }
     } catch (err) {
       if (!ctrl.signal.aborted) {

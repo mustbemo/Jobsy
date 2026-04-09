@@ -80,8 +80,7 @@ export type OpenRouterChatMessage = {
 };
 
 export const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-export const OPENROUTER_MODEL =
-  FREE_MODELS[Math.floor(Math.random() * FREE_MODELS.length)];
+export const OPENROUTER_MODEL = "anthropic/claude-sonnet-4";
 
 export function classifyOpenRouterError(
   status: number,

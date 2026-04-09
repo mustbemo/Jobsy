@@ -239,9 +239,7 @@ export function PanelTabPanels(props: PanelTabPanelsProps) {
           className="maina-copilot-pane maina-copilot-pane--footed"
         >
           <div
-            className={`maina-copilot-pane-body${
-              !summaryLoading && summaryHasContent ? "" : " maina-copilot-pane-body--center-placeholder"
-            }`}
+            className={`maina-copilot-pane-body${summaryHasContent ? "" : " maina-copilot-pane-body--center-placeholder"}`}
           >
             {!summaryHasContent && !summaryLoading ? (
               <CopilotEmptyMessage title={SECTION_SUMMARY.title} description={SECTION_SUMMARY.description} />
@@ -249,7 +247,7 @@ export function PanelTabPanels(props: PanelTabPanelsProps) {
 
             {summaryErr ? <p className="maina-copilot-error">{summaryErr}</p> : null}
 
-            {summaryLoading ? (
+            {summaryLoading && !summaryHasContent ? (
               <SectionLoading label="Generating insight…" />
             ) : summaryHasContent ? (
               <div className="maina-insight-output">
@@ -285,9 +283,7 @@ export function PanelTabPanels(props: PanelTabPanelsProps) {
           className="maina-copilot-pane maina-copilot-pane--footed"
         >
           <div
-            className={`maina-copilot-pane-body${
-              !applyHasOutput || applyBusy ? " maina-copilot-pane-body--center-placeholder" : ""
-            }`}
+            className={`maina-copilot-pane-body${!applyHasOutput ? " maina-copilot-pane-body--center-placeholder" : ""}`}
           >
             {!applyHasOutput && !applyBusy ? (
               <CopilotEmptyMessage title={SECTION_APPLY.title} description={SECTION_APPLY.description} />
@@ -297,17 +293,17 @@ export function PanelTabPanels(props: PanelTabPanelsProps) {
               <SectionLoading label="Reading the form on the page…" />
             ) : null}
 
-            {applyPhase === "generating" ? (
+            {applyPhase === "generating" && !formDraft?.items.length ? (
               <SectionLoading label="Drafting answers…" />
             ) : null}
 
-            {!applyBusy && formDraft?.items.length
+            {formDraft?.items.length
               ? formDraft.items.map((item, i) => (
                   <ApplyFieldBlock key={`${item.index}-${i}`} label={item.label} answer={item.answer} />
                 ))
               : null}
 
-            {!applyBusy && formDraftRaw ? (
+            {formDraftRaw ? (
               <div className="maina-copilot-raw-md">
                 <MarkdownBody content={formDraftRaw} />
               </div>
@@ -343,9 +339,7 @@ export function PanelTabPanels(props: PanelTabPanelsProps) {
           className="maina-copilot-pane maina-copilot-pane--footed"
         >
           <div
-            className={`maina-copilot-pane-body${
-              !matchLoading && matchHasContent ? "" : " maina-copilot-pane-body--center-placeholder"
-            }`}
+            className={`maina-copilot-pane-body${matchHasContent ? "" : " maina-copilot-pane-body--center-placeholder"}`}
           >
             {!matchHasContent && !matchLoading ? (
               <CopilotEmptyMessage title={SECTION_MATCH.title} description={SECTION_MATCH.description} />
@@ -353,12 +347,12 @@ export function PanelTabPanels(props: PanelTabPanelsProps) {
 
             {matchErr ? <p className="maina-copilot-error">{matchErr}</p> : null}
 
-            {matchLoading ? (
+            {matchLoading && !matchHasContent ? (
               <SectionLoading label="Analyzing your resume against this posting…" />
             ) : (
               <>
                 {matchAnalysis ? <MatchAnalysisView analysis={matchAnalysis} /> : null}
-                {matchHasContent && !matchAnalysis ? (
+                {matchHasContent && !matchAnalysis && !matchLoading ? (
                   <div className="maina-match-fallback">
                     {matchScore !== null ? <MatchScoreDisplay score={matchScore} /> : null}
                     <MarkdownBody content={matchBodyText || matchText} className="maina-md-block maina-md-block--tight" />
