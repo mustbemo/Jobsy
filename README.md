@@ -102,6 +102,67 @@ Edit **`src/extension/data/resume.mdx`**. It is imported as raw text and passed 
 
 ---
 
+## Run locally (quick start)
+
+Use this when you want to run the extension on your machine.
+
+1. **Install dependencies**
+
+   ```bash
+   npm install
+   ```
+
+2. **Create `.env` in the repo root**
+
+   Minimum for extension features:
+
+   ```bash
+   OPENROUTER_API_KEY=sk-or-...
+   ```
+
+   Also needed if you run the Next.js app locally:
+
+   ```bash
+   DATABASE_URL=postgres://USER:PASSWORD@HOST:5432/DB_NAME
+   UPLOADTHING_TOKEN=YOUR_UPLOADTHING_TOKEN
+   # Optional (defaults to http://localhost:3000)
+   OPENROUTER_HTTP_REFERER=http://localhost:3000
+   ```
+
+3. **Build the extension**
+
+   ```bash
+   npm run build:extension
+   ```
+
+4. **Load it in Chrome**
+
+   - Open `chrome://extensions`
+   - Enable **Developer mode**
+   - Click **Load unpacked**
+   - Select `dist/extension`
+
+5. **Use it on Wellfound**
+
+   - Open any `wellfound.com` job listing page
+   - Toggle the sidebar with **Alt+Shift+M**
+
+6. **After code changes**
+
+   ```bash
+   npm run build:extension
+   ```
+
+   Then click **Reload** on the extension card in `chrome://extensions`, and refresh your Wellfound tab.
+
+Optional: run the web app:
+
+```bash
+npm run dev
+```
+
+---
+
 ## Scripts
 
 | Command | Description |
