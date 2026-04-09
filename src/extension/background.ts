@@ -1,4 +1,5 @@
-declare const __MAINA_API_BASE_URL__: string;
+declare const __JOBSY_API_BASE_URL__: string;
+declare const __JOBSY_WEB_APP_URL__: string;
 
 import { base64ToArrayBuffer } from "./lib/base64-file-payload";
 import { MSG } from "./lib/messages";
@@ -9,9 +10,9 @@ chrome.storage.session.setAccessLevel({
 
 function mainaApiAbsoluteUrl(path: string): string {
   const raw =
-    typeof __MAINA_API_BASE_URL__ === "string" && __MAINA_API_BASE_URL__.length > 0
-      ? __MAINA_API_BASE_URL__
-      : "http://localhost:3000";
+    typeof __JOBSY_API_BASE_URL__ === "string" && __JOBSY_API_BASE_URL__.length > 0
+      ? __JOBSY_API_BASE_URL__
+      : __JOBSY_WEB_APP_URL__;
   const base = raw.replace(/\/$/, "");
   const p = path.startsWith("/") ? path : `/${path}`;
   return `${base}${p}`;

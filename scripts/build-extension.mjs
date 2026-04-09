@@ -31,12 +31,23 @@ const envVars = loadEnv();
 const apiKey = envVars.OPENROUTER_API_KEY ?? "";
 if (!apiKey) console.warn("WARNING: OPENROUTER_API_KEY not in .env (optional; users can add a key in the panel)");
 const webAppUrl =
+  envVars.NEXT_PUBLIC_JOBSY_API_URL ??
+  envVars.JOBSY_API_PUBLIC_URL ??
   envVars.NEXT_PUBLIC_MAINA_API_URL ??
   envVars.MAINA_API_PUBLIC_URL ??
   envVars.NEXT_PUBLIC_APP_URL ??
-  "http://localhost:3000";
+  "";
+if (!webAppUrl) {
+  console.warn(
+    "WARNING: No app URL found in .env. Set NEXT_PUBLIC_APP_URL (or JOBSY_API_PUBLIC_URL / NEXT_PUBLIC_JOBSY_API_URL).",
+  );
+}
 const apiBaseUrl =
-  envVars.NEXT_PUBLIC_MAINA_API_URL ?? envVars.MAINA_API_PUBLIC_URL ?? webAppUrl;
+  envVars.NEXT_PUBLIC_JOBSY_API_URL ??
+  envVars.JOBSY_API_PUBLIC_URL ??
+  envVars.NEXT_PUBLIC_MAINA_API_URL ??
+  envVars.MAINA_API_PUBLIC_URL ??
+  webAppUrl;
 const extensionOnboardingPrefill = envVars.MAINA_EXTENSION_ONBOARDING_PREFILL === "1";
 /** Optional dev-only: set MAINA_DEV_OPENROUTER_KEY in .env to pre-fill the register form (never commit real keys). */
 const devOpenRouterDefault = envVars.MAINA_DEV_OPENROUTER_KEY ?? "";
@@ -63,8 +74,8 @@ await build({
   define: {
     "process.env.NODE_ENV": '"production"',
     "__MAINA_API_KEY__": JSON.stringify(apiKey),
-    "__MAINA_WEB_APP_URL__": JSON.stringify(webAppUrl),
-    "__MAINA_API_BASE_URL__": JSON.stringify(apiBaseUrl.replace(/\/$/, "")),
+    "__JOBSY_WEB_APP_URL__": JSON.stringify(webAppUrl),
+    "__JOBSY_API_BASE_URL__": JSON.stringify(apiBaseUrl.replace(/\/$/, "")),
     "__MAINA_ONBOARDING_DEV_PREFILL__": JSON.stringify(extensionOnboardingPrefill),
     "__MAINA_DEV_OPENROUTER_DEFAULT__": JSON.stringify(devOpenRouterDefault),
   },
