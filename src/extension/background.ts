@@ -1,5 +1,6 @@
 declare const __MAINA_API_BASE_URL__: string;
 
+import { base64ToArrayBuffer } from "./lib/base64-file-payload";
 import { MSG } from "./lib/messages";
 
 chrome.storage.session.setAccessLevel({
@@ -56,7 +57,7 @@ chrome.runtime.onConnect.addListener((port) => {
             Authorization: `Bearer ${apiKey}`,
             "Content-Type": "application/json",
             "HTTP-Referer": chrome.runtime.getURL(""),
-            "X-Title": "Maina",
+            "X-Title": "Jobsy",
           },
           body: JSON.stringify({
             model: OPENROUTER_MODEL,
@@ -159,6 +160,75 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === MSG.MAINA_API_FILE_UPLOAD) {
+    const path = typeof message.path === "string" ? message.path : "";
+    const authBearer = typeof message.authBearer === "string" ? message.authBearer : undefined;
+    const fileName = typeof message.fileName === "string" ? message.fileName : "upload.bin";
+    const mimeType = typeof message.mimeType === "string" ? message.mimeType : "application/octet-stream";
+    const fileBase64 = typeof message.fileBase64 === "string" ? message.fileBase64 : "";
+    const legacyBuffer = message.arrayBuffer;
+
+    void (async () => {
+      try {
+        if (!path.startsWith("/")) {
+          sendResponse({ ok: false, status: 0, error: "Invalid API path" });
+          return;
+        }
+        let arrayBuffer: ArrayBuffer | null = null;
+        if (fileBase64.length > 0) {
+          try {
+            arrayBuffer = base64ToArrayBuffer(fileBase64);
+          } catch {
+            sendResponse({ ok: false, status: 0, error: "Invalid file payload (decode failed)" });
+            return;
+          }
+        } else if (legacyBuffer instanceof ArrayBuffer) {
+          arrayBuffer = legacyBuffer;
+        }
+        if (!arrayBuffer || arrayBuffer.byteLength === 0) {
+          sendResponse({ ok: false, status: 0, error: "Invalid file payload" });
+          return;
+        }
+        const blob = new Blob([arrayBuffer], { type: mimeType });
+        const formData = new FormData();
+        formData.append("file", blob, fileName);
+        const headers: Record<string, string> = {};
+        if (authBearer) headers.Authorization = `Bearer ${authBearer}`;
+        const res = await fetch(mainaApiAbsoluteUrl(path), {
+          method: "POST",
+          headers,
+          body: formData,
+        });
+        const text = await res.text();
+        let json: unknown;
+        try {
+          json = text ? JSON.parse(text) : undefined;
+        } catch {
+          json = undefined;
+        }
+        sendResponse({
+          ok: res.ok,
+          status: res.status,
+          json,
+          text: json === undefined && text ? text : undefined,
+        });
+      } catch (e) {
+        const base = mainaApiAbsoluteUrl(path);
+        const msg = e instanceof Error ? e.message : "Network error";
+        const hint =
+          /failed to fetch|networkerror|load failed/i.test(msg) || msg === "Network error"
+            ? ` ${base} — is the Jobsy API running and does the extension point to the same URL?`
+            : "";
+        sendResponse({
+          ok: false,
+          status: 0,
+          error: `${msg}${hint}`,
+        });
+      }
+    })();
+    return true;
+  }
+
   if (message?.type === MSG.MAINA_API_REQUEST) {
     const path = typeof message.path === "string" ? message.path : "";
     const method = typeof message.method === "string" ? message.method : "GET";
@@ -198,10 +268,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           text: json === undefined && text ? text : undefined,
         });
       } catch (e) {
+        const base = mainaApiAbsoluteUrl(path);
+        const msg = e instanceof Error ? e.message : "Network error";
+        const hint =
+          /failed to fetch|networkerror|load failed/i.test(msg) || msg === "Network error"
+            ? ` ${base} — is the Jobsy API running and does the extension point to the same URL?`
+            : "";
         sendResponse({
           ok: false,
           status: 0,
-          error: e instanceof Error ? e.message : "Network error",
+          error: `${msg}${hint}`,
         });
       }
     })();
@@ -217,7 +293,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             Authorization: `Bearer ${message.apiKey}`,
             "Content-Type": "application/json",
             "HTTP-Referer": chrome.runtime.getURL(""),
-            "X-Title": "Maina",
+            "X-Title": "Jobsy",
           },
           body: JSON.stringify({
             model: OPENROUTER_MODEL,

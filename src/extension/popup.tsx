@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { mapExtensionRuntimeUnknown } from "./lib/extension-context";
 import { MSG } from "./lib/messages";
-
 const OPENROUTER_KEY = "maina_ext_openrouter_key";
 
 type Status = "idle" | "testing" | "connected" | "error";
@@ -49,17 +49,14 @@ function Popup() {
       setTimeout(() => setStatus("idle"), 3000);
     } catch (err) {
       setStatus("error");
-      setErrorMsg(err instanceof Error ? err.message : "Connection failed");
+      setErrorMsg(mapExtensionRuntimeUnknown(err));
     }
   }
 
   return (
     <div className="popup">
       <header className="popup-header">
-        <div className="popup-logo">
-          <span className="popup-logo-icon">M</span>
-          <span className="popup-logo-text">Maina</span>
-        </div>
+        <span className="popup-header-title">OpenRouter key</span>
         <span className="popup-version">v0.1</span>
       </header>
 

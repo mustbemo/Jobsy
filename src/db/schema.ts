@@ -299,7 +299,11 @@ export const extensionSyncedData = pgTable("extension_synced_data", {
   accountId: text("account_id")
     .primaryKey()
     .references(() => extensionAccounts.id, { onDelete: "cascade" }),
-  /** Client-encrypted JSON vault (OpenRouter key, onboarding flags, optional profile text). */
+  /**
+   * Client-encrypted JSON vault only — there is no plaintext `openrouter_api_key` column.
+   * After sign-up, the extension PUTs ciphertext here; decrypt with the user password in the client.
+   * The OpenRouter key (and profile) live inside this blob, not in `profiles` / Better Auth tables.
+   */
   encryptedPayload: text("encrypted_payload"),
   updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
 });

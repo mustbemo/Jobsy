@@ -55,12 +55,21 @@ export type OnboardingPreferences = {
   equityInterest: boolean;
 };
 
+/** Stored after a successful UploadThing upload; used to show/remove/replace the file on the Resume step. */
+export type OnboardingResumeFile = {
+  fileUrl: string;
+  fileName: string;
+  /** UploadThing file key — required for server-side delete. */
+  key: string;
+};
+
 export type OnboardingFormSnapshot = {
   basics: OnboardingFormBasics;
   experiences: OnboardingExperienceRow[];
   educations: OnboardingEducationRow[];
   skills: OnboardingSkillRow[];
   preferences: OnboardingPreferences;
+  resumeFile?: OnboardingResumeFile;
 };
 
 function isDev() {
@@ -127,6 +136,7 @@ export function emptyOnboardingFormSnapshot(): OnboardingFormSnapshot {
       industries: "",
       equityInterest: false,
     },
+    resumeFile: undefined,
   };
 }
 
@@ -266,5 +276,6 @@ export function applyOnboardingDevPrefill(
     educations,
     skills,
     preferences,
+    resumeFile: input.resumeFile,
   };
 }

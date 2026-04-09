@@ -7,6 +7,7 @@ import {
   buildMatchCopilotMessages,
 } from "../lib/prompts";
 import { parseApplyAnswersJson } from "../lib/apply-parse";
+import { mapExtensionRuntimeUnknown } from "../lib/extension-context";
 import { streamChatViaBackground } from "../lib/openrouter-via-background";
 import { getBuildTimeApiKeyFallback } from "../lib/storage";
 import { getResume } from "../lib/resume";
@@ -14,6 +15,7 @@ import { parseAssistantContent } from "../lib/assistant-parse";
 import { parseMatchAnalysis } from "../lib/match-parse";
 import type { ApplyFormField } from "../lib/extractor";
 import type { ApplyDraftItem, JobData, ChatMessage, MatchAnalysis } from "../lib/types";
+import type { ProfileSaveBundle } from "./panel-types";
 import type { TabId } from "./tab-config";
 import { broadcastAccountUpdated } from "../lib/account-broadcast";
 import {
@@ -32,16 +34,23 @@ import {
   mainaApiLogout,
   mainaApiPutVault,
   mainaApiRegister,
+  mainaApiUpdateCredentials,
 } from "../lib/maina-api-client";
 import { encryptVault, decryptVault } from "../lib/vault-crypto";
 import {
   defaultVault,
   normalizeMainaVault,
+  ONBOARDING_FLOW_VERSION,
+  ONBOARDING_WIZARD_LAST_STEP_INDEX,
   type MainaVaultV1,
 } from "../lib/maina-vault-types";
 import type { OnboardingFormSnapshot } from "../../lib/onboarding-dev-prefill";
 import { emptyOnboardingFormSnapshot } from "../../lib/onboarding-dev-prefill";
 import { sendRuntimeMessage } from "../lib/runtime-messaging";
+
+function normUsername(u: string) {
+  return u.trim().toLowerCase();
+}
 
 function raceTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([
@@ -89,6 +98,7 @@ export function useMainaPanel(embedded: boolean) {
     maxUnlocked: number;
   } | null>(null);
   const [vaultHydratePending, setVaultHydratePending] = useState(false);
+  const [panelView, setPanelView] = useState<"jobs" | "profile">("jobs");
 
   /** Password kept only until onboarding finishes or sign-out (for encrypting vault uploads). */
   const passwordForVaultRef = useRef<string | null>(null);
@@ -138,14 +148,21 @@ export function useMainaPanel(embedded: boolean) {
   useEffect(() => {
     void (async () => {
       setAccountLoading(true);
-      await applyLocalSnapshot();
-      setAccountLoading(false);
+      try {
+        await applyLocalSnapshot();
+      } catch {
+        /* invalid extension context or storage */
+      } finally {
+        setAccountLoading(false);
+      }
     })();
   }, [applyLocalSnapshot]);
 
   useEffect(() => {
     function onVisibility() {
-      if (document.visibilityState === "visible") void applyLocalSnapshot();
+      if (document.visibilityState === "visible") {
+        void applyLocalSnapshot().catch(() => {});
+      }
     }
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
@@ -156,6 +173,7 @@ export function useMainaPanel(embedded: boolean) {
       setConnectGateError("");
       setOnboardingVaultUnlocked(false);
       setOnboardingWizardBoot(null);
+      setPanelView("jobs");
       await clearMainaUserStorage();
       passwordForVaultRef.current = null;
       setAccountUsername(null);
@@ -193,7 +211,6 @@ export function useMainaPanel(embedded: boolean) {
   useEffect(() => {
     if (accountLoading) return;
     if (!accountUsername || !mainaSessionToken) return;
-    if (onboardingComplete) return;
     if (onboardingVaultUnlocked) {
       setVaultHydratePending(false);
       return;
@@ -256,7 +273,6 @@ export function useMainaPanel(embedded: boolean) {
             });
           } else {
             passwordForVaultRef.current = null;
-            await clearVaultPasswordSession();
             setOnboardingVaultUnlocked(false);
             setOnboardingWizardBoot(null);
           }
@@ -365,7 +381,7 @@ export function useMainaPanel(embedded: boolean) {
         passwordForVaultRef.current = null;
         setOnboardingVaultUnlocked(false);
         setOnboardingWizardBoot(null);
-        await clearVaultPasswordSession();
+        await saveVaultPasswordSession(u, password);
       }
       broadcastAccountUpdated();
     } catch (e) {
@@ -411,11 +427,15 @@ export function useMainaPanel(embedded: boolean) {
       nextStep: number;
       maxUnlocked: number;
       snapshot: OnboardingFormSnapshot;
+      openRouterKeyOverride?: string;
     }) => {
       const pwd = passwordForVaultRef.current;
       const token = mainaSessionToken;
       const user = accountUsername;
-      const key = openRouterKeyState ?? getBuildTimeApiKeyFallback();
+      const key =
+        (args.openRouterKeyOverride?.trim() ? args.openRouterKeyOverride.trim() : null) ??
+        openRouterKeyState ??
+        getBuildTimeApiKeyFallback();
       if (!pwd || !token || !user || !key) {
         throw new Error("Missing session or API key. Log in again.");
       }
@@ -423,6 +443,7 @@ export function useMainaPanel(embedded: boolean) {
         v: 1,
         openRouterKey: key,
         onboardingComplete: false,
+        onboardingFlowVersion: ONBOARDING_FLOW_VERSION,
         headline: args.snapshot.basics.headline.trim(),
         resumeSnippet: args.snapshot.basics.summary.trim(),
         candidateProfile: args.snapshot,
@@ -431,6 +452,125 @@ export function useMainaPanel(embedded: boolean) {
       });
       const enc = await encryptVault(pwd, user, vault);
       await mainaApiPutVault(token, enc);
+      broadcastAccountUpdated();
+    },
+    [mainaSessionToken, accountUsername, openRouterKeyState],
+  );
+
+  const persistCandidateProfile = useCallback(
+    async (
+      snapshot: OnboardingFormSnapshot,
+      vaultPassword: string,
+      openRouterKeyOverride?: string | null,
+    ) => {
+      setConnectGateError("");
+      const token = mainaSessionToken;
+      const user = accountUsername;
+      const key =
+        (openRouterKeyOverride?.trim() ? openRouterKeyOverride.trim() : null) ??
+        openRouterKeyState ??
+        getBuildTimeApiKeyFallback();
+      if (!token || !user || !key) {
+        throw new Error("Session expired. Log in again.");
+      }
+      let pwd = vaultPassword.trim();
+      if (!pwd && user) {
+        pwd = (await loadVaultPasswordForSession(user))?.trim() ?? "";
+      }
+      if (!pwd) {
+        throw new Error("Sign out and sign in again, then save.");
+      }
+      const headline = snapshot.basics.headline.trim();
+      const summary = snapshot.basics.summary.trim();
+      const vault: MainaVaultV1 = normalizeMainaVault({
+        v: 1,
+        openRouterKey: key,
+        onboardingComplete: true,
+        onboardingFlowVersion: ONBOARDING_FLOW_VERSION,
+        headline,
+        resumeSnippet: summary,
+        candidateProfile: snapshot,
+        candidateWizardStep: ONBOARDING_WIZARD_LAST_STEP_INDEX,
+        candidateWizardMaxUnlocked: ONBOARDING_WIZARD_LAST_STEP_INDEX,
+      });
+      const enc = await encryptVault(pwd, user, vault);
+      await mainaApiPutVault(token, enc);
+      setVaultResumeSnippet(summary);
+      broadcastAccountUpdated();
+    },
+    [mainaSessionToken, accountUsername, openRouterKeyState],
+  );
+
+  const saveProfileBundle = useCallback(
+    async (bundle: ProfileSaveBundle) => {
+      setConnectGateError("");
+      const token = mainaSessionToken;
+      let encUser = accountUsername;
+      if (!token || !encUser) {
+        throw new Error("Session expired. Log in again.");
+      }
+
+      let pwdForVault = bundle.vaultPassword.trim();
+      if (!pwdForVault && encUser) {
+        pwdForVault = (await loadVaultPasswordForSession(encUser))?.trim() ?? "";
+      }
+      if (!pwdForVault) {
+        throw new Error("Sign out and sign in again, then save.");
+      }
+
+      const uWant = normUsername(bundle.editUsername);
+      const uNow = normUsername(encUser);
+      const wantUser = bundle.editUsername.trim().length > 0 && uWant !== uNow;
+      const newP = bundle.newPassword.trim();
+      const wantPass = newP.length > 0;
+      if (wantPass && newP !== bundle.confirmPassword.trim()) {
+        throw new Error("New passwords do not match");
+      }
+
+      if (wantUser || wantPass) {
+        const res = await mainaApiUpdateCredentials(token, {
+          currentPassword: pwdForVault,
+          newUsername: wantUser ? bundle.editUsername.trim() : undefined,
+          newPassword: wantPass ? newP : undefined,
+        });
+        encUser = res.username;
+        await saveMainaSession(token, encUser);
+        setAccountUsername(encUser);
+      }
+
+      const encPwd = wantPass ? newP : pwdForVault;
+      if (wantPass) {
+        await saveVaultPasswordSession(encUser, encPwd);
+      }
+
+      const orKey =
+        bundle.openRouterKey.trim() ||
+        openRouterKeyState ||
+        getBuildTimeApiKeyFallback() ||
+        "";
+      if (!orKey) {
+        throw new Error("OpenRouter API key is required.");
+      }
+
+      const headline = bundle.snapshot.basics.headline.trim();
+      const summary = bundle.snapshot.basics.summary.trim();
+      const vault: MainaVaultV1 = normalizeMainaVault({
+        v: 1,
+        openRouterKey: orKey,
+        onboardingComplete: true,
+        onboardingFlowVersion: ONBOARDING_FLOW_VERSION,
+        headline,
+        resumeSnippet: summary,
+        candidateProfile: bundle.snapshot,
+        candidateWizardStep: ONBOARDING_WIZARD_LAST_STEP_INDEX,
+        candidateWizardMaxUnlocked: ONBOARDING_WIZARD_LAST_STEP_INDEX,
+      });
+      const enc = await encryptVault(encPwd, encUser, vault);
+      await mainaApiPutVault(token, enc);
+      await saveVaultPasswordSession(encUser, encPwd);
+      await saveOpenRouterKeyLocal(orKey);
+      setOpenRouterKeyState(orKey);
+      setVaultResumeSnippet(summary);
       broadcastAccountUpdated();
     },
     [mainaSessionToken, accountUsername, openRouterKeyState],
@@ -454,11 +594,12 @@ export function useMainaPanel(embedded: boolean) {
           v: 1,
           openRouterKey: key,
           onboardingComplete: true,
+          onboardingFlowVersion: ONBOARDING_FLOW_VERSION,
           headline,
           resumeSnippet: summary,
           candidateProfile: snapshot,
-          candidateWizardStep: 5,
-          candidateWizardMaxUnlocked: 5,
+          candidateWizardStep: ONBOARDING_WIZARD_LAST_STEP_INDEX,
+          candidateWizardMaxUnlocked: ONBOARDING_WIZARD_LAST_STEP_INDEX,
         });
         const enc = await encryptVault(pwd, user, vault);
         await mainaApiPutVault(token, enc);
@@ -468,7 +609,7 @@ export function useMainaPanel(embedded: boolean) {
         passwordForVaultRef.current = null;
         setOnboardingWizardBoot(null);
         setOnboardingVaultUnlocked(false);
-        await clearVaultPasswordSession();
+        await saveVaultPasswordSession(user, pwd);
         broadcastAccountUpdated();
       } catch (e) {
         setConnectGateError(e instanceof Error ? e.message : "Could not finish setup.");
@@ -493,14 +634,18 @@ export function useMainaPanel(embedded: boolean) {
       return;
     }
 
-    // Content scripts have no chrome.tabs; chaining .then on undefined rejects.
-    if (chrome.tabs) {
-      void chrome.tabs
-        .query({ active: true, lastFocusedWindow: true })
-        .then(([tab]) => {
-          if (tab?.url) setPageUrl(tab.url);
-        })
-        .catch(() => {});
+    // Content scripts have no chrome.tabs; extension reload can invalidate APIs.
+    try {
+      if (chrome.tabs && typeof chrome.tabs.query === "function") {
+        void chrome.tabs
+          .query({ active: true, lastFocusedWindow: true })
+          .then(([tab]) => {
+            if (tab?.url) setPageUrl(tab.url);
+          })
+          .catch(() => {});
+      }
+    } catch {
+      /* Extension context invalidated */
     }
   }, [embedded]);
 
@@ -520,11 +665,21 @@ export function useMainaPanel(embedded: boolean) {
         return;
       }
       if (message?.type === MSG.MAINA_ACCOUNT_UPDATED) {
-        void applyLocalSnapshot();
+        void applyLocalSnapshot().catch(() => {});
       }
     }
-    chrome.runtime.onMessage.addListener(onMessage);
-    return () => chrome.runtime.onMessage.removeListener(onMessage);
+    try {
+      chrome.runtime.onMessage.addListener(onMessage);
+    } catch {
+      return;
+    }
+    return () => {
+      try {
+        chrome.runtime.onMessage.removeListener(onMessage);
+      } catch {
+        /* invalid context */
+      }
+    };
   }, [fetchJobData, applyLocalSnapshot]);
 
   useEffect(() => {
@@ -593,7 +748,7 @@ export function useMainaPanel(embedded: boolean) {
       }
     } catch (err) {
       if (!ctrl.signal.aborted) {
-        setSummaryErr(err instanceof Error ? err.message : "Something went wrong");
+        setSummaryErr(mapExtensionRuntimeUnknown(err));
       }
     } finally {
       setSummaryLoading(false);
@@ -624,7 +779,7 @@ export function useMainaPanel(embedded: boolean) {
       }
     } catch (err) {
       if (!ctrl.signal.aborted) {
-        setMatchErr(err instanceof Error ? err.message : "Something went wrong");
+        setMatchErr(mapExtensionRuntimeUnknown(err));
       }
     } finally {
       setMatchLoading(false);
@@ -675,7 +830,7 @@ export function useMainaPanel(embedded: boolean) {
       }
     } catch (err) {
       if (!ctrl.signal.aborted) {
-        setGlobalErr(err instanceof Error ? err.message : "Something went wrong");
+        setGlobalErr(mapExtensionRuntimeUnknown(err));
       }
       setApplyPhase("idle");
       abortRef.current = null;
@@ -765,7 +920,7 @@ export function useMainaPanel(embedded: boolean) {
       }
     } catch (err) {
       if (!ctrl.signal.aborted) {
-        setGlobalErr(err instanceof Error ? err.message : "Something went wrong");
+        setGlobalErr(mapExtensionRuntimeUnknown(err));
         setMessages((prev) => {
           if (prev.length && prev[prev.length - 1].content === "") {
             return prev.slice(0, -1);
@@ -799,19 +954,10 @@ export function useMainaPanel(embedded: boolean) {
     tone: "default" | "error";
   } => {
     if (jobData?.title) {
-      const subtitle =
-        jobData.company?.trim() ||
-        (() => {
-          try {
-            if (!jobData.url) return "";
-            const host = new URL(jobData.url).hostname.replace(/^www\./i, "").toLowerCase();
-            if (host === "wellfound.com" || host.endsWith(".wellfound.com")) return "";
-            return host;
-          } catch {
-            return "";
-          }
-        })();
-      return { title: jobData.title, subtitle, tone: "default" };
+      const role = jobData.title.trim();
+      const company = jobData.company?.trim();
+      const line = company ? `${role} - ${company}` : role;
+      return { title: line, subtitle: "", tone: "default" };
     }
 
     if (!pageUrl) {
@@ -872,6 +1018,31 @@ export function useMainaPanel(embedded: boolean) {
     [accountLoading, vaultHydratePending],
   );
 
+  /** After profile unlock (password saved to session), sync resume snippet + API key for copilots. */
+  const refreshVaultFromSessionPassword = useCallback(async () => {
+    const token = mainaSessionToken;
+    const user = accountUsername;
+    if (!token || !user) return;
+    const pwd = (await loadVaultPasswordForSession(user))?.trim() ?? "";
+    if (!pwd) return;
+    try {
+      const { encryptedPayload } = await mainaApiGetVault(token);
+      if (!encryptedPayload) return;
+      const rawVault = await decryptVault(pwd, user, encryptedPayload);
+      const vault = normalizeMainaVault(rawVault);
+      await saveOpenRouterKeyLocal(vault.openRouterKey);
+      setOpenRouterKeyState(vault.openRouterKey);
+      const summary =
+        vault.candidateProfile?.basics.summary?.trim() || vault.resumeSnippet?.trim() || "";
+      setVaultResumeSnippet(summary);
+      await saveOnboardingCompleteLocal(vault.onboardingComplete);
+      setOnboardingComplete(vault.onboardingComplete);
+      broadcastAccountUpdated();
+    } catch {
+      /* ignore */
+    }
+  }, [mainaSessionToken, accountUsername]);
+
   return {
     jobData,
     pageUrl,
@@ -920,5 +1091,11 @@ export function useMainaPanel(embedded: boolean) {
     persistOnboardingWizard,
     completeOnboardingWizard,
     onboardingWizardBoot,
+    mainaSessionToken,
+    panelView,
+    setPanelView,
+    persistCandidateProfile,
+    saveProfileBundle,
+    refreshVaultFromSessionPassword,
   };
 }

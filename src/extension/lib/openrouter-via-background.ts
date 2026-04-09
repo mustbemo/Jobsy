@@ -1,5 +1,6 @@
 import type { StreamChunk } from "./types";
 import type { OpenRouterChatMessage } from "./openrouter-sse";
+import { isExtensionContextValid, mapExtensionRuntimeUnknown } from "./extension-context";
 
 export const OPENROUTER_PORT_NAME = "maina-openrouter";
 
@@ -11,7 +12,15 @@ export async function* streamChatViaBackground(
   messages: OpenRouterChatMessage[],
   signal?: AbortSignal,
 ): AsyncGenerator<StreamChunk> {
-  const port = chrome.runtime.connect({ name: OPENROUTER_PORT_NAME });
+  if (!isExtensionContextValid()) {
+    throw new Error(mapExtensionRuntimeUnknown(new Error("Extension context invalidated.")));
+  }
+  let port: chrome.runtime.Port;
+  try {
+    port = chrome.runtime.connect({ name: OPENROUTER_PORT_NAME });
+  } catch (e: unknown) {
+    throw new Error(mapExtensionRuntimeUnknown(e));
+  }
   const queue: Array<{ content?: string; done?: boolean; error?: string }> = [];
   let notify: (() => void) | null = null;
   const waitNext = () =>
@@ -32,7 +41,17 @@ export async function* streamChatViaBackground(
     pump();
   });
 
-  port.postMessage({ type: "start", apiKey, messages });
+  try {
+    port.postMessage({ type: "start", apiKey, messages });
+  } catch (e: unknown) {
+    signal?.removeEventListener("abort", onAbort);
+    try {
+      port.disconnect();
+    } catch {
+      /* ignore */
+    }
+    throw new Error(mapExtensionRuntimeUnknown(e));
+  }
 
   try {
     while (true) {

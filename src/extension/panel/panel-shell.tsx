@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { TabId } from "./tab-config";
 import { TABS } from "./tab-config";
+import { BrandLogoImg } from "./brand-logo";
 import { TabNavIcon } from "./panel-nav-icons";
 export type PanelAccountInfo = {
   displayName: string;
@@ -16,8 +17,10 @@ function initialsFromAccount(user: PanelAccountInfo): string {
 function PanelAccountMenu(props: {
   user: PanelAccountInfo;
   onSignOut: () => void;
+  onOpenProfile?: () => void;
+  showProfileEntry?: boolean;
 }) {
-  const { user, onSignOut } = props;
+  const { user, onSignOut, onOpenProfile, showProfileEntry } = props;
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -57,8 +60,22 @@ function PanelAccountMenu(props: {
         <div className="maina-account-dropdown" role="menu" aria-label="Account">
           <div className="maina-account-dropdown-meta">
             <span className="maina-account-dropdown-name">{user.displayName}</span>
-            <span className="maina-account-dropdown-email">Maina account</span>
           </div>
+          {showProfileEntry && onOpenProfile ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="maina-account-dropdown-action"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setOpen(false);
+                onOpenProfile();
+              }}
+            >
+              Profile
+            </button>
+          ) : null}
           <button
             type="button"
             role="menuitem"
@@ -84,20 +101,52 @@ export function PanelHeader(props: {
   account: PanelAccountInfo | null;
   accountLoading: boolean;
   onSignOut: () => void;
+  panelView?: "jobs" | "profile";
+  onBackToJobs?: () => void;
+  onOpenProfile?: () => void;
+  showProfileEntry?: boolean;
 }) {
-  const { embedded, onRequestClose, account, accountLoading, onSignOut } = props;
+  const {
+    embedded,
+    onRequestClose,
+    account,
+    accountLoading,
+    onSignOut,
+    panelView = "jobs",
+    onBackToJobs,
+    onOpenProfile,
+    showProfileEntry,
+  } = props;
 
   return (
     <header className="maina-header">
-      <div className="maina-logo">
-        <span className="maina-logo-icon">M</span>
-        <span className="maina-logo-text">Maina</span>
-      </div>
+      {panelView === "profile" && onBackToJobs ? (
+        <div className="maina-header-brand maina-header-brand--back">
+          <button type="button" className="maina-header-back-to-jobs" onClick={onBackToJobs}>
+            ← Jobs
+          </button>
+          <div className="maina-logo">
+            <BrandLogoImg className="maina-logo-img" alt="" />
+            <span className="maina-logo-text">Jobsy</span>
+            <span className="maina-header-profile-mark">Profile</span>
+          </div>
+        </div>
+      ) : (
+        <div className="maina-logo">
+          <BrandLogoImg className="maina-logo-img" alt="" />
+          <span className="maina-logo-text">Jobsy</span>
+        </div>
+      )}
       <div className="maina-header-actions">
         {accountLoading ? (
           <span className="maina-account-loading" aria-hidden />
         ) : account ? (
-          <PanelAccountMenu user={account} onSignOut={onSignOut} />
+          <PanelAccountMenu
+            user={account}
+            onSignOut={onSignOut}
+            onOpenProfile={onOpenProfile}
+            showProfileEntry={showProfileEntry}
+          />
         ) : null}
         {embedded && onRequestClose ? (
           <button
@@ -116,28 +165,31 @@ export function PanelHeader(props: {
 
 function JobContextIcon() {
   return (
-    <svg className="maina-job-context-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+    <svg className="maina-job-context-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
       <path
-        d="M9 8V6a3 3 0 0 1 6 0v2M5 9.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z"
+        d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
         stroke="currentColor"
-        strokeWidth="1.55"
+        strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      <rect x="3" y="7" width="18" height="13" rx="2" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M3 12h18" stroke="currentColor" strokeWidth="1.5" />
     </svg>
   );
 }
 
 function JobContextErrorIcon() {
   return (
-    <svg className="maina-job-context-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.55" />
+    <svg className="maina-job-context-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
       <path
-        d="M12 8v5M12 16h.01"
+        d="M10.3 4.2L3.1 17.8c-.5 1 .2 2.2 1.4 2.2h14.9c1.2 0 1.9-1.2 1.4-2.2L13.6 4.2c-.6-1.1-2.2-1.1-2.8 0Z"
         stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
+        strokeWidth="1.45"
+        strokeLinejoin="round"
       />
+      <path d="M12 9v4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="12" cy="16.5" r="0.9" fill="currentColor" />
     </svg>
   );
 }
@@ -150,9 +202,12 @@ export function PanelJobContextBar(props: {
 }) {
   const { title, subtitle, tone = "default", tooltip } = props;
   const isError = tone === "error";
+  const compact = Boolean(title) && !subtitle;
   return (
     <div
-      className={`maina-job-context${isError ? " maina-job-context--error" : ""}`}
+      className={`maina-job-context${isError ? " maina-job-context--error" : ""}${
+        compact ? " maina-job-context--compact" : ""
+      }`}
       title={tooltip || undefined}
       role="status"
     >
@@ -173,7 +228,7 @@ export function PanelTabNav(props: {
 }) {
   const { activeTab, onSelect } = props;
   return (
-    <nav className="maina-tabs-wrap" aria-label="Maina sections">
+    <nav className="maina-tabs-wrap" aria-label="Jobsy sections">
       <div className="maina-tabs-row" role="tablist">
         {TABS.map((t) => (
           <button

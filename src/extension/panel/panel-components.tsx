@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { marked } from "marked";
 import { parseAssistantContent } from "../lib/assistant-parse";
-
 marked.setOptions({ breaks: true, gfm: true });
 
 function copyToClipboard(text: string, setLabel: (s: string) => void) {
@@ -151,8 +150,10 @@ export function ChatAssistantBubble({
   return (
     <div className="maina-msg maina-msg--assistant">
       <div className="maina-ai-badge">
-        <span className="maina-ai-avatar">M</span>
-        <span className="maina-ai-name">Job Q&A</span>
+        <span className="maina-ai-avatar" aria-hidden>
+          J
+        </span>
+        <span className="maina-ai-name">Job Q&amp;A</span>
       </div>
       <div className="maina-ai-body">
         {score !== null && (

@@ -1,2 +1,2 @@
-export { MainaChatPanel } from "./panel/main-panel";
-export type { MainaChatPanelProps } from "./panel/panel-types";
+export { JobsyChatPanel } from "./panel/main-panel";
+export type { JobsyChatPanelProps } from "./panel/panel-types";

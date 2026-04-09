@@ -48,23 +48,27 @@ body {
   margin-bottom: 16px;
 }
 
+.popup-header-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--gray-800);
+}
+
 .popup-logo {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.popup-logo-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.popup-logo-img {
   width: 28px;
   height: 28px;
-  background: var(--maina-500);
-  color: white;
-  font-weight: 800;
-  font-size: 16px;
   border-radius: 7px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
 }
 
 .popup-logo-text {

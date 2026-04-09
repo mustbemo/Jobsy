@@ -1,3 +1,5 @@
+import { fileToBase64DataUrlPayload } from "./base64-file-payload";
+import { isExtensionContextValid, mapExtensionRuntimeUnknown } from "./extension-context";
 import { MSG } from "./messages";
 
 type ApiBridgeResponse = {
@@ -14,6 +16,11 @@ function mainaApiBridge(
   body?: unknown,
   authBearer?: string,
 ): Promise<ApiBridgeResponse> {
+  if (!isExtensionContextValid()) {
+    return Promise.reject(
+      new Error(mapExtensionRuntimeUnknown(new Error("Extension context invalidated."))),
+    );
+  }
   return new Promise((resolve, reject) => {
     try {
       chrome.runtime.sendMessage(
@@ -26,7 +33,7 @@ function mainaApiBridge(
         },
         (res: ApiBridgeResponse) => {
           if (chrome.runtime.lastError) {
-            reject(new Error(chrome.runtime.lastError.message));
+            reject(new Error(mapExtensionRuntimeUnknown(chrome.runtime.lastError.message)));
             return;
           }
           if (!res) {
@@ -40,8 +47,8 @@ function mainaApiBridge(
           resolve(res);
         },
       );
-    } catch (e) {
-      reject(e instanceof Error ? e : new Error(String(e)));
+    } catch (e: unknown) {
+      reject(new Error(mapExtensionRuntimeUnknown(e)));
     }
   });
 }
@@ -113,4 +120,106 @@ export async function mainaApiPutVault(token: string, encryptedPayload: string):
   );
   const data = asJson<{ error?: string }>(res);
   if (!res.ok) throw new Error(data.error ?? "Could not save data");
+}
+
+export async function mainaApiUpdateCredentials(
+  token: string,
+  body: {
+    currentPassword: string;
+    newUsername?: string;
+    newPassword?: string;
+  },
+): Promise<{ username: string }> {
+  const res = await mainaApiBridge("/api/extension/v1/me/credentials", "PUT", body, token);
+  const data = asJson<{ error?: string; username?: string }>(res);
+  if (!res.ok) throw new Error(data.error ?? "Could not update account");
+  if (!data.username) throw new Error("Invalid server response");
+  return { username: data.username };
+}
+
+export async function mainaApiUploadResume(
+  token: string,
+  file: File,
+): Promise<{ fileUrl: string; fileName: string; key: string }> {
+  if (!isExtensionContextValid()) {
+    throw new Error(mapExtensionRuntimeUnknown(new Error("Extension context invalidated.")));
+  }
+  const fileBase64 = await fileToBase64DataUrlPayload(file);
+  const res = await new Promise<ApiBridgeResponse>((resolve, reject) => {
+    try {
+      chrome.runtime.sendMessage(
+        {
+          type: MSG.MAINA_API_FILE_UPLOAD,
+          path: "/api/extension/v1/resume/upload",
+          authBearer: token,
+          fileName: file.name,
+          mimeType: file.type || "application/octet-stream",
+          fileBase64,
+        },
+        (r: ApiBridgeResponse) => {
+          if (chrome.runtime.lastError) {
+            reject(new Error(mapExtensionRuntimeUnknown(chrome.runtime.lastError.message)));
+            return;
+          }
+          if (!r) {
+            reject(new Error("No response from extension"));
+            return;
+          }
+          if (r.status === 0 && r.error) {
+            reject(new Error(r.error));
+            return;
+          }
+          resolve(r);
+        },
+      );
+    } catch (e: unknown) {
+      reject(new Error(mapExtensionRuntimeUnknown(e)));
+    }
+  });
+
+  const data = asJson<{
+    error?: string;
+    fileUrl?: string;
+    fileName?: string;
+    key?: string;
+  }>(res);
+  if (!res.ok) throw new Error(data.error ?? `Upload failed (${res.status})`);
+  if (!data.fileUrl || !data.key) throw new Error("Invalid upload response");
+  return {
+    fileUrl: data.fileUrl,
+    fileName: data.fileName ?? file.name,
+    key: data.key,
+  };
+}
+
+type ExtractedResumePayload = Record<string, unknown>;
+
+export async function mainaApiExtractResume(
+  token: string,
+  fileUrl: string,
+  fileName: string,
+): Promise<{ extracted: ExtractedResumePayload }> {
+  const res = await mainaApiBridge(
+    "/api/extension/v1/resume/extract",
+    "POST",
+    { fileUrl, fileName },
+    token,
+  );
+  const data = asJson<{ error?: string; extracted?: ExtractedResumePayload }>(res);
+  if (!res.ok) throw new Error(data.error ?? `Extraction failed (${res.status})`);
+  if (!data.extracted || typeof data.extracted !== "object") {
+    throw new Error("Invalid extraction response");
+  }
+  return { extracted: data.extracted };
+}
+
+export async function mainaApiDeleteResume(token: string, key: string): Promise<void> {
+  const res = await mainaApiBridge(
+    "/api/extension/v1/resume/delete",
+    "POST",
+    { key },
+    token,
+  );
+  const data = asJson<{ error?: string }>(res);
+  if (!res.ok) throw new Error(data.error ?? `Delete failed (${res.status})`);
 }

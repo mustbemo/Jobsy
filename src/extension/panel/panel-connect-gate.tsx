@@ -4,6 +4,7 @@ import type { OnboardingFormSnapshot } from "../../lib/onboarding-dev-prefill";
 import { PanelOnboardingWizard } from "./panel-onboarding-wizard";
 
 type PanelConnectGateProps = {
+  sessionToken: string | null;
   loading: boolean;
   loggedIn: boolean;
   postLoginNeedsVault: boolean;
@@ -21,6 +22,7 @@ type PanelConnectGateProps = {
     nextStep: number;
     maxUnlocked: number;
     snapshot: OnboardingFormSnapshot;
+    openRouterKeyOverride?: string;
   }) => Promise<void>;
   onCompleteOnboarding: (snapshot: OnboardingFormSnapshot) => Promise<void>;
   onSignOut: () => void;
@@ -28,6 +30,7 @@ type PanelConnectGateProps = {
 
 export function PanelConnectGate(props: PanelConnectGateProps) {
   const {
+    sessionToken,
     loading,
     loggedIn,
     postLoginNeedsVault,
@@ -46,7 +49,11 @@ export function PanelConnectGate(props: PanelConnectGateProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [openRouterKey, setOpenRouterKey] = useState("");
+  const [openRouterKey, setOpenRouterKey] = useState(() =>
+    typeof __MAINA_DEV_OPENROUTER_DEFAULT__ !== "undefined" && __MAINA_DEV_OPENROUTER_DEFAULT__
+      ? __MAINA_DEV_OPENROUTER_DEFAULT__
+      : "",
+  );
 
   if (loading) {
     return (
@@ -97,9 +104,10 @@ export function PanelConnectGate(props: PanelConnectGateProps) {
   }
 
   if (loggedIn && needsOnboarding) {
-    if (onboardingWizardBoot) {
+    if (onboardingWizardBoot && sessionToken) {
       return (
         <PanelOnboardingWizard
+          sessionToken={sessionToken}
           initialSnapshot={onboardingWizardBoot.snapshot}
           initialStep={onboardingWizardBoot.step}
           initialMaxUnlocked={onboardingWizardBoot.maxUnlocked}
@@ -108,6 +116,17 @@ export function PanelConnectGate(props: PanelConnectGateProps) {
           onPersist={onPersistOnboarding}
           onComplete={onCompleteOnboarding}
         />
+      );
+    }
+
+    if (onboardingWizardBoot && !sessionToken) {
+      return (
+        <div className="maina-connect">
+          <div className="maina-connect-card maina-connect-card--loading" aria-busy>
+            <div className="maina-connect-spinner" />
+            <p className="maina-connect-title">Restoring session…</p>
+          </div>
+        </div>
       );
     }
 
@@ -123,16 +142,12 @@ export function PanelConnectGate(props: PanelConnectGateProps) {
     );
   }
 
+  const isLogin = authTab === "login";
+
   return (
-    <div className="maina-connect">
-      <div className="maina-connect-card">
-        <p className="maina-connect-kicker">Maina</p>
-        <h2 className="maina-connect-title">Account</h2>
-        <p className="maina-connect-copy">
-          Create a username and password to save an encrypted backup of your settings (including your OpenRouter key)
-          if you switch browsers or lose local data. Your API key is only sent to OpenRouter from this extension, not
-          read by us in plain text.
-        </p>
+    <div className="maina-connect maina-connect--auth-plain">
+      <div className="maina-connect-plain">
+        <h2 className="maina-connect-title">{isLogin ? "Log in" : "Create account"}</h2>
         <div className="maina-connect-tabs">
           <button
             type="button"
@@ -192,6 +207,18 @@ export function PanelConnectGate(props: PanelConnectGateProps) {
                 placeholder="sk-or-…"
               />
             </label>
+            <p className="maina-connect-or-hint">
+              Copy it from{" "}
+              <a
+                href="https://openrouter.ai/keys"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="maina-connect-or-link"
+              >
+                openrouter.ai/keys
+              </a>
+              . It is encrypted in your browser before anything is saved to your account.
+            </p>
           </>
         ) : null}
         {error ? <p className="maina-connect-error">{error}</p> : null}

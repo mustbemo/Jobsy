@@ -23,7 +23,7 @@ export function buildJobQaChatPayload(
   history: ChatMessage[],
   userMessage: string,
 ): ChatMsg[] {
-  const system = `You are the Job Q&A copilot in Maina. The user is viewing one Wellfound job. Answer only about THIS role, company, and posting.
+  const system = `You are the Job Q&A copilot in Jobsy. The user is viewing one Wellfound job. Answer only about THIS role, company, and posting.
 
 RULES:
 - Ground answers in the job description and requirements. If unsure, say so.

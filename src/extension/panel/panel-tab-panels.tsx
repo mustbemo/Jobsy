@@ -240,20 +240,18 @@ export function PanelTabPanels(props: PanelTabPanelsProps) {
         >
           <div
             className={`maina-copilot-pane-body${
-              !summaryHasContent ? " maina-copilot-pane-body--center-placeholder" : ""
+              !summaryLoading && summaryHasContent ? "" : " maina-copilot-pane-body--center-placeholder"
             }`}
           >
             {!summaryHasContent && !summaryLoading ? (
               <CopilotEmptyMessage title={SECTION_SUMMARY.title} description={SECTION_SUMMARY.description} />
             ) : null}
 
-            {summaryLoading && !summaryHasContent ? (
-              <SectionLoading label="Generating insight…" />
-            ) : null}
-
             {summaryErr ? <p className="maina-copilot-error">{summaryErr}</p> : null}
 
-            {summaryHasContent ? (
+            {summaryLoading ? (
+              <SectionLoading label="Generating insight…" />
+            ) : summaryHasContent ? (
               <div className="maina-insight-output">
                 <MarkdownBody content={summaryText} className="maina-md-block maina-md-block--insight" />
               </div>
@@ -346,7 +344,7 @@ export function PanelTabPanels(props: PanelTabPanelsProps) {
         >
           <div
             className={`maina-copilot-pane-body${
-              !matchHasContent ? " maina-copilot-pane-body--center-placeholder" : ""
+              !matchLoading && matchHasContent ? "" : " maina-copilot-pane-body--center-placeholder"
             }`}
           >
             {!matchHasContent && !matchLoading ? (
@@ -355,22 +353,19 @@ export function PanelTabPanels(props: PanelTabPanelsProps) {
 
             {matchErr ? <p className="maina-copilot-error">{matchErr}</p> : null}
 
-            {matchLoading && !matchHasContent ? (
+            {matchLoading ? (
               <SectionLoading label="Analyzing your resume against this posting…" />
-            ) : null}
-
-            {matchAnalysis ? <MatchAnalysisView analysis={matchAnalysis} /> : null}
-
-            {matchLoading && matchHasContent && !matchAnalysis ? (
-              <pre className="maina-match-stream">{matchText}</pre>
-            ) : null}
-
-            {!matchLoading && matchHasContent && !matchAnalysis ? (
-              <div className="maina-match-fallback">
-                {matchScore !== null ? <MatchScoreDisplay score={matchScore} /> : null}
-                <MarkdownBody content={matchBodyText || matchText} className="maina-md-block maina-md-block--tight" />
-              </div>
-            ) : null}
+            ) : (
+              <>
+                {matchAnalysis ? <MatchAnalysisView analysis={matchAnalysis} /> : null}
+                {matchHasContent && !matchAnalysis ? (
+                  <div className="maina-match-fallback">
+                    {matchScore !== null ? <MatchScoreDisplay score={matchScore} /> : null}
+                    <MarkdownBody content={matchBodyText || matchText} className="maina-md-block maina-md-block--tight" />
+                  </div>
+                ) : null}
+              </>
+            )}
           </div>
 
           <CopilotFooterRow

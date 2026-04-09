@@ -105,6 +105,45 @@ body {
   min-width: 0;
 }
 
+.maina-header-brand--back {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.maina-header-back-to-jobs {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--gray-600);
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.maina-header-back-to-jobs:hover {
+  background: var(--gray-100);
+  color: var(--gray-900);
+}
+
+.maina-header-back-to-jobs:focus-visible {
+  outline: 2px solid var(--maina-400);
+  outline-offset: 2px;
+}
+
+.maina-logo-text--solo {
+  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--gray-800);
+}
+
 .maina-account-loading {
   width: 28px;
   height: 28px;
@@ -128,21 +167,21 @@ body {
   padding: 5px 10px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--maina-500, #ea580c);
-  background: var(--maina-50, #fff7ed);
-  border: 1px solid var(--maina-200, #fed7aa);
+  color: var(--gray-700);
+  background: var(--gray-100);
+  border: 1px solid var(--gray-200);
   border-radius: 8px;
   cursor: pointer;
   transition: background 0.12s, border-color 0.12s;
 }
 
 .maina-sign-in-btn:hover {
-  background: #ffedd5;
-  border-color: var(--maina-300, #fdba74);
+  background: var(--gray-200);
+  border-color: var(--gray-300);
 }
 
 .maina-sign-in-btn:focus-visible {
-  outline: 2px solid var(--maina-400);
+  outline: 2px solid var(--maina-500);
   outline-offset: 2px;
 }
 
@@ -154,7 +193,64 @@ body {
   align-items: center;
   justify-content: center;
   padding: 20px 16px 28px;
-  background: linear-gradient(180deg, #fff 0%, var(--gray-50, #fafafa) 100%);
+  background: var(--gray-50);
+}
+
+/* Login + create account: centered, no card (see .maina-connect-plain) */
+.maina-connect--auth-plain {
+  align-items: center;
+  justify-content: center;
+  padding: 28px 18px 32px;
+}
+
+.maina-connect-plain {
+  width: 100%;
+  max-width: 360px;
+  padding: 0;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.maina-connect-or-hint {
+  margin: -6px 0 14px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--gray-500);
+}
+
+.maina-connect-or-link {
+  color: var(--maina-600);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.maina-connect-or-link:hover {
+  color: var(--maina-700);
+}
+
+.maina-connect-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.maina-connect-brand-row .maina-connect-kicker {
+  margin: 0;
+}
+
+.maina-connect-logo-img {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  object-fit: contain;
+  flex-shrink: 0;
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(15, 23, 42, 0.08);
 }
 
 .maina-connect-card {
@@ -180,7 +276,7 @@ body {
   height: 36px;
   border-radius: 50%;
   border: 3px solid var(--gray-100);
-  border-top-color: var(--maina-500, #ea580c);
+  border-top-color: var(--gray-700);
   animation: maina-spin 0.75s linear infinite;
 }
 
@@ -196,7 +292,7 @@ body {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--maina-600, #ea580c);
+  color: var(--gray-500);
 }
 
 .maina-connect-title {
@@ -219,20 +315,20 @@ body {
   align-items: center;
   justify-content: center;
   width: 100%;
-  padding: 12px 16px;
-  font-size: 14px;
+  padding: 9px 14px;
+  font-size: 13px;
   font-weight: 600;
   color: #fff;
-  background: var(--maina-500, #ea580c);
+  background: var(--maina-500);
   border: none;
-  border-radius: 12px;
+  border-radius: 8px;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.35);
+  box-shadow: 0 2px 10px rgba(234, 88, 12, 0.35);
   transition: background 0.15s, transform 0.12s;
 }
 
 .maina-connect-primary:hover {
-  background: var(--maina-600, #c2410c);
+  background: var(--maina-600);
 }
 
 .maina-connect-primary:active {
@@ -297,7 +393,7 @@ body {
 
 .maina-connect-tab--active {
   background: #fff;
-  color: var(--maina-600, #c2410c);
+  color: var(--gray-900);
 }
 
 .maina-connect-label {
@@ -333,6 +429,43 @@ body {
 }
 
 /* Extension onboarding wizard (multi-step profile) */
+.maina-profile-page-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.maina-profile-unlock {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px 18px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 420px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.maina-profile-unlock--loading {
+  align-items: center;
+  justify-content: center;
+}
+
+.maina-profile-unlock-lead {
+  margin: 0;
+  font-size: 14px;
+  color: var(--gray-600);
+  line-height: 1.45;
+}
+
+.maina-profile-unlock-actions {
+  margin-top: 4px;
+}
+
 .maina-onboarding-shell {
   flex: 1;
   min-height: 0;
@@ -340,6 +473,10 @@ body {
   flex-direction: column;
   overflow: hidden;
   background: linear-gradient(180deg, #fff 0%, var(--gray-50, #fafafa) 100%);
+}
+
+.maina-onboarding-shell--profile {
+  min-height: 0;
 }
 
 .maina-onboarding-scroll {
@@ -400,15 +537,15 @@ body {
 }
 
 .maina-onboarding-pill--done {
-  background: var(--maina-50, #fff7ed);
-  color: var(--maina-800, #9a3412);
-  border-color: var(--maina-200, #fed7aa);
+  background: var(--gray-100);
+  color: var(--gray-700);
+  border-color: var(--gray-200);
 }
 
 .maina-onboarding-pill--active {
-  background: var(--maina-500, #f97316);
+  background: var(--maina-500);
   color: #fff;
-  border-color: var(--maina-500, #f97316);
+  border-color: var(--maina-500);
 }
 
 .maina-onboarding-pill--locked:disabled {
@@ -425,6 +562,61 @@ body {
 
 .maina-onboarding-section--loose {
   gap: 14px;
+}
+
+.maina-onboarding-section--resume-step {
+  flex: 1;
+  min-height: min(420px, 62vh);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Profile: plain sections (no cards), like auth forms */
+.maina-profile-section-plain {
+  padding: 0;
+  margin-bottom: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+
+.maina-profile-subtabs {
+  margin-top: 4px;
+  margin-bottom: 2px;
+}
+
+.maina-header-profile-mark {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-500);
+  margin-left: 4px;
+}
+
+.maina-profile-section-title {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gray-600);
+}
+
+.maina-profile-section-hint {
+  margin: -4px 0 4px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--gray-500);
+}
+
+.maina-profile-section-link {
+  color: var(--maina-600);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.maina-profile-section-link:hover {
+  color: var(--maina-700);
 }
 
 .maina-connect-grid2 {
@@ -504,7 +696,7 @@ body {
   padding: 0;
   font-size: 12px;
   font-weight: 600;
-  color: var(--maina-600, #ea580c);
+  color: var(--gray-700);
   background: none;
   border: none;
   cursor: pointer;
@@ -552,13 +744,13 @@ body {
 
 .maina-onboarding-back {
   margin: 0;
-  padding: 8px 14px;
-  font-size: 13px;
+  padding: 6px 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--gray-600);
   background: transparent;
   border: 1px solid var(--gray-200);
-  border-radius: 10px;
+  border-radius: 8px;
   cursor: pointer;
 }
 
@@ -616,7 +808,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--maina-100, #ffedd5);
+  background: var(--gray-200);
 }
 
 .maina-account-avatar-img {
@@ -629,7 +821,7 @@ body {
 .maina-account-avatar-fallback {
   font-size: 10px;
   font-weight: 700;
-  color: var(--maina-600, #ea580c);
+  color: var(--gray-700);
   line-height: 1;
 }
 
@@ -711,22 +903,34 @@ body {
   flex-shrink: 0;
 }
 
+.maina-job-context--compact {
+  align-items: center;
+}
+
+.maina-job-context--compact .maina-job-context-icon-slot {
+  width: 26px;
+  height: 26px;
+  margin-top: 0;
+}
+
 .maina-job-context-icon-slot {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 26px;
+  height: 26px;
   margin-top: 0;
-  color: var(--maina-500);
-  background: linear-gradient(160deg, #fff7ed 0%, #ffedd5 100%);
-  border: 1px solid rgba(251, 146, 60, 0.35);
-  border-radius: 10px;
+  color: var(--maina-600);
+  background: var(--maina-50);
+  border: 1px solid var(--maina-200);
+  border-radius: 8px;
 }
 
 .maina-job-context-svg {
   display: block;
+  width: 12px;
+  height: 12px;
 }
 
 .maina-job-context-copy {
@@ -833,9 +1037,9 @@ body {
   flex: 1;
   min-width: 0;
   margin: 0;
-  padding: 10px 8px 8px;
+  padding: 7px 6px 6px;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--gray-500);
@@ -855,8 +1059,8 @@ body {
 
 .maina-tab-link:focus-visible {
   outline: none;
-  color: var(--maina-700);
-  border-bottom-color: var(--maina-300);
+  color: var(--gray-900);
+  border-bottom-color: var(--gray-400);
 }
 
 .maina-tab-link--active {
@@ -1143,8 +1347,7 @@ body {
   border-color: var(--gray-300);
 }
 
-.maina-apply-stream,
-.maina-match-stream {
+.maina-apply-stream {
   margin: 0 0 12px;
   padding: 10px 12px;
   font-size: 10px;
@@ -1684,6 +1887,12 @@ body {
   border-radius: 6px;
 }
 
+.maina-ai-badge--inline .maina-ai-avatar-img {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+
 .maina-ai-badge--inline .maina-ai-name {
   font-size: 11px;
 }
@@ -1754,22 +1963,19 @@ body {
   gap: 6px;
 }
 
-.maina-logo-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  background: linear-gradient(145deg, var(--maina-500), var(--maina-600));
-  color: #fff;
-  font-weight: 800;
-  font-size: 12px;
-  border-radius: 6px;
-  box-shadow: 0 1px 4px rgba(249, 115, 22, 0.32);
+.maina-logo-img {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
 .maina-logo-text {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--gray-900);
   letter-spacing: -0.02em;
@@ -1822,7 +2028,7 @@ body {
 
 .maina-empty-icon {
   font-size: 26px;
-  color: var(--maina-300);
+  color: var(--gray-300);
   margin-bottom: 10px;
 }
 
@@ -1855,9 +2061,9 @@ body {
   padding: 8px 14px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--maina-700);
+  color: var(--gray-700);
   background: #fff;
-  border: 1px solid var(--maina-200);
+  border: 1px solid var(--gray-200);
   border-radius: 9999px;
   cursor: pointer;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
@@ -1865,8 +2071,8 @@ body {
 }
 
 .maina-quick-btn:hover:not(:disabled) {
-  border-color: var(--maina-400);
-  box-shadow: 0 2px 8px rgba(249, 115, 22, 0.12);
+  border-color: var(--gray-400);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
   transform: translateY(-1px);
 }
 
@@ -1894,9 +2100,9 @@ body {
 .maina-msg--user .maina-msg-content {
   background: linear-gradient(135deg, var(--maina-500), var(--maina-600));
   color: #fff;
-  padding: 10px 14px;
-  border-radius: 16px 16px 4px 16px;
-  font-size: 13px;
+  padding: 8px 12px;
+  border-radius: 14px 14px 4px 14px;
+  font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1919,7 +2125,7 @@ body {
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
-  background: linear-gradient(180deg, var(--maina-50) 0%, #fff 100%);
+  background: var(--gray-50);
   border-bottom: 1px solid var(--gray-100);
 }
 
@@ -1935,6 +2141,17 @@ body {
   font-weight: 800;
   border-radius: 6px;
   flex-shrink: 0;
+}
+
+.maina-ai-avatar-img {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06);
 }
 
 .maina-ai-name {
@@ -2306,10 +2523,10 @@ body {
 
 .maina-textarea {
   flex: 1;
-  min-height: 72px;
-  max-height: 140px;
-  padding: 12px 14px;
-  font-size: 13px;
+  min-height: 64px;
+  max-height: 120px;
+  padding: 9px 11px;
+  font-size: 12px;
   font-family: inherit;
   line-height: 1.45;
   color: var(--gray-900);
@@ -2335,12 +2552,12 @@ body {
 }
 
 .maina-send-btn {
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 700;
   color: #fff;
   background: linear-gradient(145deg, var(--maina-500), var(--maina-600));
@@ -2380,4 +2597,486 @@ body {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+@keyframes maina-resume-shimmer {
+  0% {
+    background-position: 0% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.maina-resume-extract-shimmer {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #fbbf24, #fb923c, #fbbf24);
+  background-size: 200% 100%;
+  animation: maina-resume-shimmer 1.2s linear infinite;
+}
+
+/* Resume onboarding step */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.maina-resume-upload {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+}
+
+.maina-resume-upload__surface {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  min-height: min(360px, 58vh);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.maina-resume-upload__idle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 20px;
+  padding: 8px 8px 16px;
+  min-height: min(360px, 58vh);
+}
+
+.maina-resume-upload__idle--underlay {
+  pointer-events: none;
+  user-select: none;
+}
+
+.maina-resume-upload__has-file {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 280px;
+}
+
+.maina-resume-upload__has-file-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 24px;
+  background: linear-gradient(160deg, rgba(255, 247, 237, 0.95) 0%, rgba(254, 215, 170, 0.35) 100%);
+  color: var(--maina-500);
+}
+
+.maina-resume-upload__has-file-icon .maina-resume-upload__file-svg {
+  width: 56px;
+  height: 56px;
+}
+
+.maina-resume-upload__file-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gray-900);
+  word-break: break-word;
+}
+
+.maina-resume-upload__file-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--maina-600);
+  text-decoration: none;
+}
+
+.maina-resume-upload__file-link:hover {
+  text-decoration: underline;
+}
+
+.maina-resume-upload__has-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.maina-resume-upload__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.maina-resume-upload__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.maina-resume-upload__btn--secondary {
+  color: #fff;
+  background: linear-gradient(145deg, var(--maina-500), var(--maina-600));
+  box-shadow: 0 2px 10px rgba(249, 115, 22, 0.28);
+}
+
+.maina-resume-upload__btn--secondary:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.maina-resume-upload__btn--ghost {
+  color: var(--gray-700);
+  background: var(--gray-100);
+}
+
+.maina-resume-upload__btn--ghost:hover:not(:disabled) {
+  background: var(--gray-200);
+}
+
+.maina-resume-upload__icon-ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 28px;
+  background: linear-gradient(160deg, rgba(255, 247, 237, 0.95) 0%, rgba(254, 215, 170, 0.35) 100%);
+  color: var(--maina-500);
+  box-shadow: 0 12px 40px rgba(249, 115, 22, 0.12);
+}
+
+.maina-resume-upload__file-svg {
+  width: 72px;
+  height: 72px;
+  display: block;
+}
+
+.maina-resume-upload__tagline {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--gray-800);
+  letter-spacing: -0.02em;
+  max-width: 260px;
+  line-height: 1.5;
+  padding: 0 8px;
+}
+
+.maina-resume-upload__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 160px;
+  padding: 12px 22px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(145deg, var(--maina-500), var(--maina-600));
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.maina-resume-upload__cta:hover:not(.maina-resume-upload__cta--disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(249, 115, 22, 0.42);
+}
+
+.maina-resume-upload__cta--disabled {
+  opacity: 0.55;
+  cursor: default;
+  pointer-events: none;
+  box-shadow: none;
+}
+
+.maina-resume-upload__last {
+  font-size: 11px;
+  color: var(--gray-500);
+  margin-top: -4px;
+}
+
+/* Full-area frosted blur over idle content; upload + AI + finish centered */
+.maina-resume-upload__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 18px;
+  background: rgba(255, 255, 255, 0.42);
+  backdrop-filter: blur(24px) saturate(1.35);
+  -webkit-backdrop-filter: blur(24px) saturate(1.35);
+  animation: maina-resume-overlay-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes maina-resume-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.maina-resume-upload__overlay-inner {
+  width: min(100%, 300px);
+  margin-left: auto;
+  margin-right: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.maina-resume-upload__overlay-inner--upload {
+  width: min(100%, 280px);
+}
+
+.maina-resume-upload__overlay-kicker {
+  margin: 0 0 14px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gray-500);
+  width: 100%;
+  text-align: center;
+}
+
+.maina-resume-upload__overlay-bar-wrap {
+  width: 100%;
+  text-align: left;
+}
+
+.maina-resume-upload__overlay-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-800);
+  margin-bottom: 10px;
+}
+
+.maina-resume-upload__overlay-bar {
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.maina-resume-upload__overlay-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--maina-400), var(--maina-600));
+  box-shadow: 0 1px 8px rgba(249, 115, 22, 0.35);
+  transition: width 0.28s ease-out;
+}
+
+.maina-resume-upload__overlay-inner--ai {
+  width: min(100%, 300px);
+  align-items: center;
+}
+
+.maina-resume-upload__overlay-inner--ai .maina-resume-upload__overlay-kicker {
+  margin-bottom: 12px;
+}
+
+.maina-resume-upload__ai-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.maina-resume-upload__ai-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 10px 6px;
+  margin: 0;
+  border-radius: 10px;
+  transition: background 0.25s ease, opacity 0.25s ease;
+}
+
+.maina-resume-upload__ai-row--pending {
+  opacity: 0.6;
+}
+
+.maina-resume-upload__ai-row--active {
+  background: rgba(249, 115, 22, 0.1);
+  opacity: 1;
+}
+
+.maina-resume-upload__ai-row--done {
+  opacity: 0.95;
+}
+
+.maina-resume-upload__ai-row-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 247, 237, 0.95);
+  color: var(--maina-600);
+}
+
+.maina-resume-upload__ai-row-icon-svg {
+  width: 16px;
+  height: 16px;
+}
+
+.maina-resume-upload__ai-row-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--gray-800);
+  text-align: left;
+}
+
+.maina-resume-upload__ai-row--pending .maina-resume-upload__ai-row-text {
+  color: var(--gray-500);
+  font-weight: 400;
+}
+
+.maina-resume-upload__ai-status {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  color: var(--gray-400);
+}
+
+.maina-resume-upload__ai-status--done {
+  color: var(--green-600);
+}
+
+.maina-resume-upload__ai-status--active {
+  color: var(--maina-600);
+}
+
+.maina-resume-upload__ai-status--pending {
+  color: var(--gray-300);
+}
+
+.maina-resume-upload__ai-status-svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.maina-resume-upload__ai-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(249, 115, 22, 0.25);
+  border-top-color: var(--maina-500);
+  border-radius: 50%;
+  animation: spin 0.65s linear infinite;
+}
+
+.maina-resume-upload__overlay-inner--finish {
+  gap: 12px;
+  width: min(100%, 280px);
+}
+
+.maina-resume-upload__overlay-finish-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--gray-900);
+}
+
+.maina-resume-upload__overlay-finish-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--gray-600);
+}
+
+.maina-resume-upload__finish-spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid rgba(15, 23, 42, 0.1);
+  border-top-color: var(--maina-500);
+  border-radius: 50%;
+  animation: spin 0.65s linear infinite;
+}
+
+.maina-resume-upload__error {
+  margin-top: 12px;
+  margin-bottom: 0;
+}
+
+.maina-resume-upload__overlay-inner--merge-pick {
+  width: min(100%, 300px);
+  gap: 12px;
+}
+
+.maina-resume-upload__merge-pick-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--gray-900);
+}
+
+.maina-resume-upload__merge-pick-copy {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--gray-600);
+}
+
+.maina-resume-upload__merge-pick-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.maina-resume-upload__btn--primary {
+  background: var(--maina-500);
+  color: #fff;
+  border-color: transparent;
+}
+
+.maina-resume-upload__btn--primary:hover:not(:disabled) {
+  background: var(--maina-600);
 }

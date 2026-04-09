@@ -1,5 +1,5 @@
 import { createRoot, type Root } from "react-dom/client";
-import { MainaChatPanel } from "./panel-ui";
+import { JobsyChatPanel } from "./panel-ui";
 import { MSG } from "./lib/messages";
 import {
   extractApplyFormFields,
@@ -19,6 +19,11 @@ const SIDEBAR_MAX_PX = 420;
 const LAYOUT_TRANSITION = "0.28s cubic-bezier(0.4, 0, 0.2, 1)";
 /** Persist open/closed across navigations and reloads on Wellfound. */
 const STORAGE_INJECTED_SIDEBAR_OPEN = "mainaInjectedSidebarOpen";
+/** FAB vertical position (px from viewport top), persisted so drag position survives reloads. */
+const STORAGE_FAB_TOP_PX = "mainaFabTopPx";
+const FAB_MARGIN = 8;
+/** Fallback height for clamp before layout / max button size. */
+const FAB_HOST_MIN_HEIGHT = 48;
 
 function effectiveSidebarReservedPx(): number {
   if (window.innerWidth < INSET_MIN_VIEWPORT) return 0;
@@ -344,19 +349,40 @@ if (!document.documentElement.hasAttribute(INIT_ATTR)) {
 
   const fabHost = document.createElement("div");
   fabHost.id = FAB_HOST_ID;
+  /** Distance from viewport top to the top edge of the FAB host (vertical drag only). */
+  let fabTopPx = Math.max(
+    FAB_MARGIN,
+    window.innerHeight - FAB_MARGIN - FAB_HOST_MIN_HEIGHT - 20,
+  );
+  let fabDragging = false;
+
   Object.assign(fabHost.style, {
     position: "fixed",
-    bottom: "20px",
-    right: "20px",
+    top: `${fabTopPx}px`,
+    right: "0",
+    bottom: "auto",
+    left: "auto",
     zIndex: "2147483647",
     transition: `right ${LAYOUT_TRANSITION}`,
+    touchAction: "manipulation",
   } as CSSStyleDeclaration);
+
+  function clampFabTopPx(px: number): number {
+    const h = Math.max(fabHost.getBoundingClientRect().height || FAB_HOST_MIN_HEIGHT, FAB_HOST_MIN_HEIGHT);
+    const maxTop = window.innerHeight - h - FAB_MARGIN;
+    return Math.min(Math.max(FAB_MARGIN, px), maxTop);
+  }
+
+  function applyFabVerticalPosition(): void {
+    fabTopPx = clampFabTopPx(fabTopPx);
+    fabHost.style.top = `${fabTopPx}px`;
+  }
 
   function mountPanel() {
     if (reactRoot) return;
     reactRoot = createRoot(reactMount);
     reactRoot.render(
-      <MainaChatPanel
+      <JobsyChatPanel
         embedded
         onRequestClose={() => setPanelOpen(false)}
       />,
@@ -390,14 +416,21 @@ if (!document.documentElement.hasAttribute(INIT_ATTR)) {
 
   function updateFabPosition() {
     const reserve = panelOpen ? effectiveSidebarReservedPx() : 0;
-    fabHost.style.transition = `right ${LAYOUT_TRANSITION}`;
-    if (reserve > 0) {
-      fabHost.style.right = `${reserve + 16}px`;
-    } else if (panelOpen) {
-      fabHost.style.right = "16px";
-    } else {
-      fabHost.style.right = "20px";
+    if (!fabDragging) {
+      fabHost.style.transition = `right ${LAYOUT_TRANSITION}`;
     }
+    if (reserve > 0) {
+      fabHost.style.right = `${reserve}px`;
+    } else if (panelOpen) {
+      fabHost.style.right = "0";
+    } else {
+      fabHost.style.right = "0";
+    }
+  }
+
+  function applyFabGeometry() {
+    applyFabVerticalPosition();
+    updateFabPosition();
   }
 
   function setPanelOpen(open: boolean) {
@@ -407,7 +440,7 @@ if (!document.documentElement.hasAttribute(INIT_ATTR)) {
     fabHost.style.visibility = open ? "hidden" : "visible";
     fabHost.style.pointerEvents = open ? "none" : "auto";
     if (!open) {
-      updateFabPosition();
+      applyFabGeometry();
     }
     renderFab();
     if (open) mountPanel();
@@ -421,84 +454,204 @@ if (!document.documentElement.hasAttribute(INIT_ATTR)) {
   const fabShadow = fabHost.attachShadow({ mode: "open" });
   const fabStyle = document.createElement("style");
   fabStyle.textContent = `
-    .maina-fab {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border: none;
-      cursor: pointer;
-      border-radius: 9999px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      line-height: 1;
-    }
-    .maina-fab:hover {
-      transform: scale(1.08);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
-    }
-    .maina-fab:active {
-      transform: scale(0.95);
-    }
-    .maina-fab--open {
-      width: 56px;
-      height: 56px;
-      background: #F97316;
-      color: #ffffff;
-      font-size: 22px;
-      font-weight: 700;
-    }
-    .maina-fab--close {
-      width: 72px;
-      height: 40px;
-      background: #ef4444;
-      color: #ffffff;
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .maina-badge {
-      position: absolute;
-      top: -4px;
-      right: -4px;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      border: 2px solid #ffffff;
-    }
-    .maina-badge--detected { background: #22c55e; }
-    .maina-badge--none { background: #94a3b8; }
     .maina-wrap {
       position: relative;
       display: inline-flex;
     }
+    .maina-launcher-card {
+      display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      background: #ffffff;
+      border-radius: 11px;
+      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.1);
+      overflow: visible;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .maina-launcher-main {
+      position: relative;
+      flex: 0 0 auto;
+    }
+    .maina-launcher-open {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+      padding: 8px 10px;
+      border: none;
+      background: #ffffff;
+      cursor: pointer;
+      border-radius: 11px;
+      transition: background 0.15s ease;
+    }
+    .maina-launcher-open:hover {
+      background: #ffffff;
+    }
+    .maina-launcher-open:active {
+      background: #fafafa;
+    }
+    .maina-launcher-logo {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+      display: block;
+      pointer-events: none;
+    }
+    .maina-fab-drag {
+      flex: 0 0 0;
+      width: 0;
+      min-width: 0;
+      max-width: 0;
+      opacity: 0;
+      overflow: hidden;
+      padding: 0;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      touch-action: none;
+      background: #ffffff;
+      transition: flex 0.2s ease, opacity 0.15s ease, min-width 0.2s ease, width 0.2s ease;
+    }
+    .maina-launcher-card:hover .maina-fab-drag {
+      flex: 0 0 18px;
+      width: 18px;
+      min-width: 18px;
+      max-width: 18px;
+      opacity: 1;
+      border-left: 1px solid #e4e4e7;
+    }
+    .maina-fab-drag:active {
+      cursor: grabbing;
+    }
+    .maina-fab-drag-grip {
+      display: grid;
+      grid-template-columns: 3px 3px;
+      gap: 3px 4px;
+      align-content: center;
+      justify-items: center;
+      padding: 4px 0;
+    }
+    .maina-fab-drag-grip span {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: #64748b;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    .maina-launcher-card:hover .maina-fab-drag-grip span {
+      opacity: 0.9;
+    }
+    .maina-badge {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      border: 1.5px solid #ffffff;
+      pointer-events: none;
+    }
+    .maina-badge--detected { background: #22c55e; }
+    .maina-badge--none { background: #94a3b8; }
   `;
   fabShadow.appendChild(fabStyle);
 
   const wrap = document.createElement("div");
   wrap.className = "maina-wrap";
-  const button = document.createElement("button");
-  button.type = "button";
+  const launcherCard = document.createElement("div");
+  launcherCard.className = "maina-launcher-card";
+
+  const mainCol = document.createElement("div");
+  mainCol.className = "maina-launcher-main";
+
+  const openBtn = document.createElement("button");
+  openBtn.type = "button";
+  openBtn.className = "maina-launcher-open";
+  openBtn.ariaLabel = "Open Jobsy panel";
+  openBtn.title = "Open Jobsy (Alt+Shift+M)";
+
+  const logoImg = document.createElement("img");
+  logoImg.className = "maina-launcher-logo";
+  logoImg.alt = "";
+  logoImg.src = chrome.runtime.getURL("logo.png");
+  logoImg.loading = "lazy";
+  logoImg.decoding = "async";
+  openBtn.appendChild(logoImg);
+
+  const dragHandle = document.createElement("div");
+  dragHandle.className = "maina-fab-drag";
+  dragHandle.setAttribute("aria-hidden", "true");
+  dragHandle.title = "Drag up or down";
+  const grip = document.createElement("div");
+  grip.className = "maina-fab-drag-grip";
+  for (let i = 0; i < 6; i += 1) {
+    grip.appendChild(document.createElement("span"));
+  }
+  dragHandle.appendChild(grip);
+
   const badge = document.createElement("span");
   badge.className = "maina-badge";
+
+  mainCol.appendChild(openBtn);
+  mainCol.appendChild(badge);
+  launcherCard.appendChild(mainCol);
+  launcherCard.appendChild(dragHandle);
+  wrap.appendChild(launcherCard);
+  wrap.appendChild(badge);
 
   let isJobPage = isWellfoundJobPage();
 
   function renderFab() {
-    if (panelOpen) {
-      button.className = "maina-fab maina-fab--close";
-      button.textContent = "Close";
-      button.ariaLabel = "Close Maina panel";
-      button.title = "Close Maina (Alt+Shift+M)";
-    } else {
-      button.className = "maina-fab maina-fab--open";
-      button.textContent = "M";
-      button.ariaLabel = "Open Maina panel";
-      button.title = "Open Maina (Alt+Shift+M)";
-    }
     badge.className = `maina-badge ${isJobPage ? "maina-badge--detected" : "maina-badge--none"}`;
   }
 
-  button.addEventListener("click", togglePanel);
+  openBtn.addEventListener("click", () => {
+    togglePanel();
+  });
+
+  dragHandle.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const startClientY = e.clientY;
+    const startTop = fabTopPx;
+    fabDragging = true;
+    dragHandle.style.cursor = "grabbing";
+    fabHost.style.transition = "none";
+    try {
+      dragHandle.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+
+    const onMove = (ev: PointerEvent) => {
+      fabTopPx = clampFabTopPx(startTop + (ev.clientY - startClientY));
+      fabHost.style.top = `${fabTopPx}px`;
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      dragHandle.removeEventListener("pointermove", onMove);
+      dragHandle.removeEventListener("pointerup", onUp);
+      dragHandle.removeEventListener("pointercancel", onUp);
+      try {
+        dragHandle.releasePointerCapture(ev.pointerId);
+      } catch {
+        /* ignore */
+      }
+      fabDragging = false;
+      dragHandle.style.cursor = "grab";
+      fabHost.style.transition = `right ${LAYOUT_TRANSITION}`;
+      applyFabVerticalPosition();
+      updateFabPosition();
+      void chrome.storage.local.set({ [STORAGE_FAB_TOP_PX]: fabTopPx });
+    };
+
+    dragHandle.addEventListener("pointermove", onMove);
+    dragHandle.addEventListener("pointerup", onUp);
+    dragHandle.addEventListener("pointercancel", onUp);
+  });
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.type === MSG.TOGGLE_INJECTED_SIDEBAR) {
@@ -529,22 +682,28 @@ if (!document.documentElement.hasAttribute(INIT_ATTR)) {
   });
 
   renderFab();
-  wrap.appendChild(button);
-  wrap.appendChild(badge);
   fabShadow.appendChild(wrap);
   document.documentElement.appendChild(sidebarHost);
   document.documentElement.appendChild(fabHost);
 
-  chrome.storage.local.get({ [STORAGE_INJECTED_SIDEBAR_OPEN]: false }, (stored) => {
-    if (stored[STORAGE_INJECTED_SIDEBAR_OPEN]) setPanelOpen(true);
-  });
+  chrome.storage.local.get(
+    { [STORAGE_INJECTED_SIDEBAR_OPEN]: false, [STORAGE_FAB_TOP_PX]: null as number | null },
+    (stored) => {
+      const raw = stored[STORAGE_FAB_TOP_PX];
+      if (typeof raw === "number" && !Number.isNaN(raw)) {
+        fabTopPx = raw;
+      }
+      applyFabGeometry();
+      if (stored[STORAGE_INJECTED_SIDEBAR_OPEN]) setPanelOpen(true);
+    },
+  );
 
   window.addEventListener(
     "resize",
     () => {
-      if (!panelOpen) return;
-      syncPageInset();
-      updateFabPosition();
+      fabTopPx = clampFabTopPx(fabTopPx);
+      applyFabGeometry();
+      if (panelOpen) syncPageInset();
     },
     { passive: true },
   );

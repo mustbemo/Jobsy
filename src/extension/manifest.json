@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Maina",
+  "name": "Jobsy",
   "description": "AI-powered job analysis and auto-apply for Wellfound",
   "version": "0.1.0",
   "permissions": ["storage", "tabs", "activeTab", "scripting", "windows"],
@@ -13,7 +13,7 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "Maina Settings",
+    "default_title": "Jobsy Settings",
     "default_popup": "popup.html"
   },
   "commands": {
@@ -22,9 +22,15 @@
         "default": "Alt+Shift+M",
         "mac": "Alt+Shift+M"
       },
-      "description": "Toggle Maina sidebar"
+      "description": "Toggle Jobsy sidebar"
     }
   },
+  "web_accessible_resources": [
+    {
+      "resources": ["logo.png"],
+      "matches": ["https://wellfound.com/*"]
+    }
+  ],
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",

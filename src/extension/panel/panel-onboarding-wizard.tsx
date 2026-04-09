@@ -1,16 +1,32 @@
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import type { OnboardingFormSnapshot } from "../../lib/onboarding-dev-prefill";
 import { applyOnboardingDevPrefill } from "../../lib/onboarding-dev-prefill";
 
+import { PanelOnboardingResumeUpload } from "./panel-onboarding-resume-upload";
+import type { ProfileSaveBundle } from "./panel-types";
+
 const STEP_LABELS = [
+  "Resume",
   "Basics",
   "Experience",
   "Education",
   "Skills",
   "Preferences",
-  "Review",
 ] as const;
+
+const LAST_STEP_INDEX = STEP_LABELS.length - 1;
+
+const PROFILE_TABS = [
+  { id: "account" as const, label: "Account" },
+  { id: "resume" as const, label: "Resume" },
+  { id: "basics" as const, label: "Basics" },
+  { id: "experience" as const, label: "Experience" },
+  { id: "education" as const, label: "Education" },
+  { id: "skills" as const, label: "Skills" },
+  { id: "preferences" as const, label: "Preferences" },
+] as const;
+type ProfileTabId = (typeof PROFILE_TABS)[number]["id"];
 
 type ExperienceRow = {
   company: string;
@@ -42,6 +58,7 @@ type SkillRow = {
 };
 
 export type PanelOnboardingWizardProps = {
+  sessionToken: string;
   initialSnapshot: OnboardingFormSnapshot;
   initialStep: number;
   initialMaxUnlocked: number;
@@ -51,8 +68,16 @@ export type PanelOnboardingWizardProps = {
     nextStep: number;
     maxUnlocked: number;
     snapshot: OnboardingFormSnapshot;
+    openRouterKeyOverride?: string;
   }) => Promise<void>;
   onComplete: (snapshot: OnboardingFormSnapshot) => Promise<void>;
+  layoutMode?: "wizard" | "profile";
+  onBackToJobs?: () => void;
+  onSaveProfile?: (bundle: ProfileSaveBundle) => Promise<void>;
+  /** Profile mode: decrypted vault password (for encrypt + API). */
+  profileVaultPassword?: string;
+  profileUsernameInitial?: string;
+  profileOpenRouterKeyInitial?: string;
 };
 
 function splitLines(s: string) {
@@ -98,11 +123,13 @@ function buildSnapshot(
   educations: EducationRow[],
   skills: SkillRow[],
   prefs: PanelOnboardingWizardProps["initialSnapshot"]["preferences"],
+  resumeFile: OnboardingFormSnapshot["resumeFile"],
 ): OnboardingFormSnapshot {
-  return { basics, experiences, educations, skills, preferences: prefs };
+  return { basics, experiences, educations, skills, preferences: prefs, resumeFile };
 }
 
 export function PanelOnboardingWizard({
+  sessionToken,
   initialSnapshot,
   initialStep,
   initialMaxUnlocked,
@@ -110,18 +137,27 @@ export function PanelOnboardingWizard({
   onSignOut,
   onPersist,
   onComplete,
+  layoutMode = "wizard",
+  onBackToJobs,
+  onSaveProfile,
+  profileVaultPassword = "",
+  profileUsernameInitial = "",
+  profileOpenRouterKeyInitial = "",
 }: PanelOnboardingWizardProps) {
+  const isProfile = layoutMode === "profile";
+
   const merged = useMemo(() => {
     const raw = structuredClone(initialSnapshot);
+    if (isProfile) return raw;
     if (typeof __MAINA_ONBOARDING_DEV_PREFILL__ !== "undefined" && __MAINA_ONBOARDING_DEV_PREFILL__) {
       return applyOnboardingDevPrefill(raw, { force: true });
     }
     return raw;
-  }, [initialSnapshot]);
+  }, [initialSnapshot, isProfile]);
 
-  const [step, setStep] = useState(() => Math.min(Math.max(initialStep, 0), 5));
+  const [step, setStep] = useState(() => Math.min(Math.max(initialStep, 0), LAST_STEP_INDEX));
   const [maxUnlocked, setMaxUnlocked] = useState(() =>
-    Math.min(Math.max(initialMaxUnlocked, 0), 5),
+    Math.min(Math.max(initialMaxUnlocked, 0), LAST_STEP_INDEX),
   );
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -137,6 +173,101 @@ export function PanelOnboardingWizard({
     merged.skills.length ? merged.skills : [emptySkill()],
   );
   const [prefs, setPrefs] = useState(merged.preferences);
+  const [resumeFile, setResumeFile] = useState(merged.resumeFile);
+
+  const [profUsername, setProfUsername] = useState(profileUsernameInitial);
+  const [profOpenRouter, setProfOpenRouter] = useState(profileOpenRouterKeyInitial);
+  const [profNewPw, setProfNewPw] = useState("");
+  const [profConfirmPw, setProfConfirmPw] = useState("");
+  const [profileTab, setProfileTab] = useState<ProfileTabId>("account");
+  const [profileDirtyBaseline, setProfileDirtyBaseline] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isProfile) return;
+    setProfUsername(profileUsernameInitial);
+    setProfOpenRouter(profileOpenRouterKeyInitial);
+  }, [isProfile, profileUsernameInitial, profileOpenRouterKeyInitial]);
+
+  const formLatestRef = useRef<OnboardingFormSnapshot>(
+    buildSnapshot(
+      merged.basics,
+      merged.experiences.length ? merged.experiences : [emptyExperience()],
+      merged.educations.length ? merged.educations : [emptyEducation()],
+      merged.skills.length ? merged.skills : [emptySkill()],
+      merged.preferences,
+      merged.resumeFile,
+    ),
+  );
+  useEffect(() => {
+    formLatestRef.current = buildSnapshot(basics, experiences, educations, skills, prefs, resumeFile);
+  }, [basics, experiences, educations, skills, prefs, resumeFile]);
+
+  const getSnapshot = useCallback(() => formLatestRef.current, []);
+
+  const currentProfileFingerprint = useMemo(() => {
+    if (!isProfile) return "";
+    return JSON.stringify({
+      snap: buildSnapshot(basics, experiences, educations, skills, prefs, resumeFile),
+      u: profUsername.trim(),
+      k: profOpenRouter.trim(),
+      np: profNewPw,
+      cp: profConfirmPw,
+    });
+  }, [
+    isProfile,
+    basics,
+    experiences,
+    educations,
+    skills,
+    prefs,
+    resumeFile,
+    profUsername,
+    profOpenRouter,
+    profNewPw,
+    profConfirmPw,
+  ]);
+
+  useEffect(() => {
+    if (!isProfile) {
+      setProfileDirtyBaseline(null);
+      return;
+    }
+    if (profileDirtyBaseline === null && currentProfileFingerprint) {
+      setProfileDirtyBaseline(currentProfileFingerprint);
+    }
+  }, [isProfile, currentProfileFingerprint, profileDirtyBaseline]);
+
+  const isProfileDirty =
+    isProfile &&
+    profileDirtyBaseline !== null &&
+    currentProfileFingerprint !== profileDirtyBaseline;
+
+  function applyResumeSnapshot(snap: OnboardingFormSnapshot) {
+    setBasics(snap.basics);
+    setExperiences(snap.experiences.length ? snap.experiences : [emptyExperience()]);
+    setEducations(snap.educations.length ? snap.educations : [emptyEducation()]);
+    setSkills(snap.skills.length ? snap.skills : [emptySkill()]);
+    setPrefs(snap.preferences);
+    setResumeFile(snap.resumeFile);
+  }
+
+  async function handleResumeFlowComplete(snap: OnboardingFormSnapshot) {
+    applyResumeSnapshot(snap);
+    setError(null);
+    if (isProfile) {
+      await onPersist({
+        nextStep: LAST_STEP_INDEX,
+        maxUnlocked: LAST_STEP_INDEX,
+        snapshot: snap,
+        openRouterKeyOverride: profOpenRouter.trim() || undefined,
+      });
+      return;
+    }
+    const newMax = Math.max(maxUnlocked, 1);
+    await onPersist({ nextStep: 1, maxUnlocked: newMax, snapshot: snap });
+    setMaxUnlocked(newMax);
+    setStep(1);
+  }
 
   function goBack() {
     setError(null);
@@ -145,7 +276,7 @@ export function PanelOnboardingWizard({
 
   function runStepSave(nextStep: number) {
     setError(null);
-    const snapshot = buildSnapshot(basics, experiences, educations, skills, prefs);
+    const snapshot = buildSnapshot(basics, experiences, educations, skills, prefs, resumeFile);
     const newMax = Math.max(maxUnlocked, nextStep);
     startTransition(async () => {
       try {
@@ -163,46 +294,76 @@ export function PanelOnboardingWizard({
   const displayError = error || formError;
 
   return (
-    <div className="maina-onboarding-shell">
+    <div className={`maina-onboarding-shell${isProfile ? " maina-onboarding-shell--profile" : ""}`}>
       <div className="maina-onboarding-scroll">
       <header className="maina-onboarding-header">
         <div className="maina-onboarding-header-row">
-          <p className="maina-connect-kicker">
-            Step {step + 1} of {STEP_LABELS.length}
-          </p>
+          {isProfile ? (
+            <p className="maina-connect-kicker">Profile</p>
+          ) : (
+            <p className="maina-connect-kicker">
+              Step {step + 1} of {STEP_LABELS.length}
+            </p>
+          )}
           <button type="button" className="maina-onboarding-signout" onClick={onSignOut}>
             Log out
           </button>
         </div>
-        <h2 className="maina-connect-title">{STEP_LABELS[step]}</h2>
-        <div className="maina-onboarding-steps">
-          {STEP_LABELS.map((label, i) => {
-            const unlocked = i <= maxUnlocked;
-            const active = i === step;
-            return (
-              <button
-                key={label}
-                type="button"
-                disabled={!unlocked}
-                onClick={() => {
-                  if (unlocked) {
+        {isProfile ? (
+          <nav className="maina-tabs-wrap maina-profile-subtabs" aria-label="Profile sections">
+            <div className="maina-tabs-row" role="tablist">
+              {PROFILE_TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={profileTab === t.id}
+                  className={`maina-tab-link ${profileTab === t.id ? "maina-tab-link--active" : ""}`}
+                  onClick={() => {
                     setError(null);
-                    setStep(i);
+                    setProfileTab(t.id);
+                  }}
+                >
+                  <span className="maina-tab-link-inner">
+                    <span className="maina-tab-link-label">{t.label}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </nav>
+        ) : (
+          <h2 className="maina-connect-title">{STEP_LABELS[step]}</h2>
+        )}
+        {!isProfile ? (
+          <div className="maina-onboarding-steps">
+            {STEP_LABELS.map((label, i) => {
+              const unlocked = i <= maxUnlocked;
+              const active = i === step;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  disabled={!unlocked}
+                  onClick={() => {
+                    if (unlocked) {
+                      setError(null);
+                      setStep(i);
+                    }
+                  }}
+                  className={
+                    active
+                      ? "maina-onboarding-pill maina-onboarding-pill--active"
+                      : unlocked
+                        ? "maina-onboarding-pill maina-onboarding-pill--done"
+                        : "maina-onboarding-pill maina-onboarding-pill--locked"
                   }
-                }}
-                className={
-                  active
-                    ? "maina-onboarding-pill maina-onboarding-pill--active"
-                    : unlocked
-                      ? "maina-onboarding-pill maina-onboarding-pill--done"
-                      : "maina-onboarding-pill maina-onboarding-pill--locked"
-                }
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
       </header>
 
       {displayError ? (
@@ -211,8 +372,88 @@ export function PanelOnboardingWizard({
         </p>
       ) : null}
 
-      {step === 0 && (
-        <section className="maina-onboarding-section">
+      {isProfile && profileTab === "account" ? (
+        <section className="maina-onboarding-section maina-profile-section-plain">
+          <label className="maina-connect-label">
+            <span>Username</span>
+            <input
+              className={inputClass}
+              value={profUsername}
+              onChange={(e) => setProfUsername(e.target.value)}
+              autoComplete="username"
+            />
+          </label>
+          <label className="maina-connect-label">
+            <span>OpenRouter API key</span>
+            <input
+              type="password"
+              className={inputClass}
+              value={profOpenRouter}
+              onChange={(e) => setProfOpenRouter(e.target.value)}
+              autoComplete="off"
+              placeholder="sk-or-…"
+            />
+          </label>
+          <p className="maina-profile-section-hint">
+            Create a key at{" "}
+            <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" className="maina-profile-section-link">
+              openrouter.ai/keys
+            </a>
+            . Jobsy sends it to OpenRouter from your browser only.
+          </p>
+          <label className="maina-connect-label">
+            <span>New password (optional)</span>
+            <input
+              type="password"
+              className={inputClass}
+              value={profNewPw}
+              onChange={(e) => setProfNewPw(e.target.value)}
+              autoComplete="new-password"
+            />
+          </label>
+          <label className="maina-connect-label">
+            <span>Confirm new password</span>
+            <input
+              type="password"
+              className={inputClass}
+              value={profConfirmPw}
+              onChange={(e) => setProfConfirmPw(e.target.value)}
+              autoComplete="new-password"
+            />
+          </label>
+        </section>
+      ) : null}
+
+      {(isProfile ? profileTab === "resume" : step === 0) && (
+        <section
+          className={`maina-onboarding-section maina-onboarding-section--resume-step${
+            isProfile ? " maina-profile-section-plain" : ""
+          }`}
+        >
+          <PanelOnboardingResumeUpload
+            sessionToken={sessionToken}
+            buildSnapshot={getSnapshot}
+            resumeFile={resumeFile}
+            onPersistSnapshot={async (snap) => {
+              applyResumeSnapshot(snap);
+              setError(null);
+              await onPersist({
+                nextStep: step,
+                maxUnlocked,
+                snapshot: snap,
+                openRouterKeyOverride: isProfile ? profOpenRouter.trim() || undefined : undefined,
+              });
+            }}
+            onResumeFlowComplete={handleResumeFlowComplete}
+            disabled={pending}
+            mergePolicy={isProfile ? "prompt_if_existing" : "merge_always"}
+            finishingSubtitle={isProfile ? "Saving profile" : "Next: Basics"}
+          />
+        </section>
+      )}
+
+      {(isProfile ? profileTab === "basics" : step === 1) && (
+        <section className={`maina-onboarding-section${isProfile ? " maina-profile-section-plain" : ""}`}>
           <label className="maina-connect-label">
             Professional headline
             <input
@@ -323,8 +564,12 @@ export function PanelOnboardingWizard({
         </section>
       )}
 
-      {step === 1 && (
-        <section className="maina-onboarding-section maina-onboarding-section--loose">
+      {(isProfile ? profileTab === "experience" : step === 2) && (
+        <section
+          className={`maina-onboarding-section maina-onboarding-section--loose${
+            isProfile ? " maina-profile-section-plain" : ""
+          }`}
+        >
           {experiences.map((row, idx) => (
             <div
               key={idx}
@@ -462,8 +707,12 @@ export function PanelOnboardingWizard({
         </section>
       )}
 
-      {step === 2 && (
-        <section className="maina-onboarding-section maina-onboarding-section--loose">
+      {(isProfile ? profileTab === "education" : step === 3) && (
+        <section
+          className={`maina-onboarding-section maina-onboarding-section--loose${
+            isProfile ? " maina-profile-section-plain" : ""
+          }`}
+        >
           {educations.map((row, idx) => (
             <div
               key={idx}
@@ -602,8 +851,8 @@ export function PanelOnboardingWizard({
         </section>
       )}
 
-      {step === 3 && (
-        <section className="maina-onboarding-section">
+      {(isProfile ? profileTab === "skills" : step === 4) && (
+        <section className={`maina-onboarding-section${isProfile ? " maina-profile-section-plain" : ""}`}>
           {skills.map((row, idx) => (
             <div
               key={idx}
@@ -687,8 +936,8 @@ export function PanelOnboardingWizard({
         </section>
       )}
 
-      {step === 4 && (
-        <section className="maina-onboarding-section">
+      {(isProfile ? profileTab === "preferences" : step === 5) && (
+        <section className={`maina-onboarding-section${isProfile ? " maina-profile-section-plain" : ""}`}>
           <label className="maina-connect-label">
             Desired titles (one per line or comma-separated)
             <textarea
@@ -817,102 +1066,138 @@ export function PanelOnboardingWizard({
         </section>
       )}
 
-      {step === 5 && (
-        <section className="maina-onboarding-review">
-          <h2 className="maina-onboarding-review-title">Summary</h2>
-          <p>
-            <span className="maina-onboarding-review-label">Headline:</span>{" "}
-            {basics.headline || "—"}
-          </p>
-          <p>
-            <span className="maina-onboarding-review-label">Location:</span>{" "}
-            {[basics.city, basics.country].filter(Boolean).join(", ") || "—"}
-          </p>
-          <p>
-            <span className="maina-onboarding-review-label">Experience entries:</span>{" "}
-            {experiences.filter((e) => e.company.trim() && e.title.trim()).length}
-          </p>
-          <p>
-            <span className="maina-onboarding-review-label">Education entries:</span>{" "}
-            {educations.filter((e) => e.institution.trim()).length}
-          </p>
-          <p>
-            <span className="maina-onboarding-review-label">Skills:</span>{" "}
-            {skills.filter((s) => s.name.trim()).length}
-          </p>
-          <p>
-            <span className="maina-onboarding-review-label">Target roles:</span>{" "}
-            {splitLines(prefs.desiredTitles).join(", ") || "—"}
-          </p>
-          <p>
-            <span className="maina-onboarding-review-label">Remote:</span>{" "}
-            {prefs.remotePreference || "—"}
-          </p>
-        </section>
-      )}
-
       </div>
       <footer className="maina-onboarding-footer">
-        <button
-          type="button"
-          className="maina-onboarding-back"
-          disabled={step === 0 || pending}
-          onClick={goBack}
-        >
-          Back
-        </button>
-        <div className="maina-onboarding-footer-actions">
-          {step < 5 && (
+        {isProfile ? (
+          <>
             <button
               type="button"
-              className="maina-connect-primary"
+              className="maina-onboarding-back"
               disabled={pending}
-              onClick={() => {
-                if (step === 0) {
-                  runStepSave(1);
-                  return;
-                }
-                if (step === 1) {
-                  runStepSave(2);
-                  return;
-                }
-                if (step === 2) {
-                  runStepSave(3);
-                  return;
-                }
-                if (step === 3) {
-                  runStepSave(4);
-                  return;
-                }
-                if (step === 4) {
-                  runStepSave(5);
-                }
-              }}
+              onClick={() => onBackToJobs?.()}
             >
-              {pending ? "Saving…" : "Save & continue"}
+              Back to jobs
             </button>
-          )}
-          {step === 5 && (
+            <div className="maina-onboarding-footer-actions">
+              <button
+                type="button"
+                className="maina-connect-primary"
+                disabled={pending || !isProfileDirty}
+                onClick={() => {
+                  setError(null);
+                  const snapshot = buildSnapshot(
+                    basics,
+                    experiences,
+                    educations,
+                    skills,
+                    prefs,
+                    resumeFile,
+                  );
+                  startTransition(async () => {
+                    try {
+                      if (!onSaveProfile) {
+                        setError("Save handler missing.");
+                        return;
+                      }
+                      const bundle: ProfileSaveBundle = {
+                        snapshot,
+                        vaultPassword: profileVaultPassword.trim(),
+                        editUsername: profUsername.trim(),
+                        openRouterKey: profOpenRouter.trim(),
+                        newPassword: profNewPw,
+                        confirmPassword: profConfirmPw,
+                      };
+                      await onSaveProfile(bundle);
+                      setProfNewPw("");
+                      setProfConfirmPw("");
+                      setProfileDirtyBaseline(null);
+                    } catch (e) {
+                      setError(e instanceof Error ? e.message : "Could not save");
+                    }
+                  });
+                }}
+              >
+                {pending ? "Saving…" : "Save profile"}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
             <button
               type="button"
-              className="maina-connect-primary"
-              disabled={pending}
-              onClick={() => {
-                setError(null);
-                const snapshot = buildSnapshot(basics, experiences, educations, skills, prefs);
-                startTransition(async () => {
-                  try {
-                    await onComplete(snapshot);
-                  } catch (e) {
-                    setError(e instanceof Error ? e.message : "Could not finish");
-                  }
-                });
-              }}
+              className="maina-onboarding-back"
+              disabled={step === 0 || pending}
+              onClick={goBack}
             >
-              {pending ? "Finishing…" : "Finish onboarding"}
+              Back
             </button>
-          )}
-        </div>
+            <div className="maina-onboarding-footer-actions">
+              {step === 0 ? (
+                <button
+                  type="button"
+                  className="maina-connect-secondary"
+                  disabled={pending}
+                  onClick={() => runStepSave(1)}
+                >
+                  {pending ? "Saving…" : "Skip for now"}
+                </button>
+              ) : null}
+              {step > 0 && step < LAST_STEP_INDEX ? (
+                <button
+                  type="button"
+                  className="maina-connect-primary"
+                  disabled={pending}
+                  onClick={() => {
+                    if (step === 1) {
+                      runStepSave(2);
+                      return;
+                    }
+                    if (step === 2) {
+                      runStepSave(3);
+                      return;
+                    }
+                    if (step === 3) {
+                      runStepSave(4);
+                      return;
+                    }
+                    if (step === 4) {
+                      runStepSave(5);
+                    }
+                  }}
+                >
+                  {pending ? "Saving…" : "Save & continue"}
+                </button>
+              ) : null}
+              {step === LAST_STEP_INDEX ? (
+                <button
+                  type="button"
+                  className="maina-connect-primary"
+                  disabled={pending}
+                  onClick={() => {
+                    setError(null);
+                    const snapshot = buildSnapshot(
+                      basics,
+                      experiences,
+                      educations,
+                      skills,
+                      prefs,
+                      resumeFile,
+                    );
+                    startTransition(async () => {
+                      try {
+                        await onComplete(snapshot);
+                      } catch (e) {
+                        setError(e instanceof Error ? e.message : "Could not finish");
+                      }
+                    });
+                  }}
+                >
+                  {pending ? "Finishing…" : "Finish onboarding"}
+                </button>
+              ) : null}
+            </div>
+          </>
+        )}
       </footer>
     </div>
   );

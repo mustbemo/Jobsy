@@ -1,6 +1,6 @@
-# Maina
+# Jobsy
 
-**Maina** is a Chrome extension (Manifest V3) that helps you work through **Wellfound** job listings with AI: understand the role, check fit against your resume, draft application answers, and ask questions about the posting. It runs **only on [wellfound.com](https://wellfound.com)** and opens as an **in-page sidebar** next to the job content.
+**Jobsy** is a Chrome extension (Manifest V3) that helps you work through **Wellfound** job listings with AI: understand the role, check fit against your resume, draft application answers, and ask questions about the posting. It runs **only on [wellfound.com](https://wellfound.com)** and opens as an **in-page sidebar** next to the job content.
 
 ---
 
@@ -27,11 +27,11 @@ When a **specific job post** is detected, the header shows the **role title** an
 
 ### Floating control
 
-A small **“M”** FAB on Wellfound toggles the sidebar. The extension can **inset** the page so content is not hidden behind the panel (with responsive behavior on narrow viewports).
+A small **Jobsy** FAB on Wellfound toggles the sidebar. The extension can **inset** the page so content is not hidden behind the panel (with responsive behavior on narrow viewports).
 
 ### Keyboard shortcut
 
-- **Alt+Shift+M** (Mac and Windows/Linux): toggle the Maina sidebar (`chrome.commands` in the manifest).
+- **Alt+Shift+M** (Mac and Windows/Linux): toggle the Jobsy sidebar (`chrome.commands` in the manifest).
 
 ### Toolbar popup
 
@@ -204,4 +204,4 @@ maina/
 
 ## License / name
 
-**Maina** — version and branding as in `manifest.json` (`0.1.0`). Add a `LICENSE` file if you publish the project publicly.
+**Jobsy** — version and branding as in `manifest.json` (`0.1.0`). Add a `LICENSE` file if you publish the project publicly.

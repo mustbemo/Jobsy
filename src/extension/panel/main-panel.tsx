@@ -1,10 +1,11 @@
 import { useMainaPanel } from "./use-maina-panel";
-import type { MainaChatPanelProps } from "./panel-types";
+import type { JobsyChatPanelProps } from "./panel-types";
 import { PanelConnectGate } from "./panel-connect-gate";
 import { PanelBottomBar, PanelHeader, PanelJobContextBar, PanelTabNav } from "./panel-shell";
 import { PanelTabPanels } from "./panel-tab-panels";
+import { PanelProfilePage } from "./panel-profile-page";
 
-export function MainaChatPanel({ embedded = false, onRequestClose }: MainaChatPanelProps) {
+export function JobsyChatPanel({ embedded = false, onRequestClose }: JobsyChatPanelProps) {
   const p = useMainaPanel(embedded);
 
   const showComposerDock = Boolean(p.globalErr) || (p.activeTab === "chat" && !!p.jobData);
@@ -16,6 +17,8 @@ export function MainaChatPanel({ embedded = false, onRequestClose }: MainaChatPa
 
   const accountInfo = p.accountUsername ? { displayName: p.accountUsername } : null;
 
+  const showProfileEntry = showJobTools && p.panelView === "jobs";
+
   return (
     <main className={`maina-panel${embedded ? " maina-panel--embed" : ""}`}>
       <PanelHeader
@@ -24,9 +27,25 @@ export function MainaChatPanel({ embedded = false, onRequestClose }: MainaChatPa
         account={accountInfo}
         accountLoading={p.panelBootLoading}
         onSignOut={p.signOutAccount}
+        panelView={p.panelView}
+        onBackToJobs={() => p.setPanelView("jobs")}
+        onOpenProfile={() => p.setPanelView("profile")}
+        showProfileEntry={showProfileEntry}
       />
 
-      {showJobTools ? (
+      {showJobTools && p.panelView === "profile" && p.mainaSessionToken && p.accountUsername ? (
+        <div className="maina-profile-page-wrap">
+          <PanelProfilePage
+            sessionToken={p.mainaSessionToken}
+            username={p.accountUsername}
+            onBack={() => p.setPanelView("jobs")}
+            onSignOut={p.signOutAccount}
+            persistCandidateProfile={p.persistCandidateProfile}
+            saveProfileBundle={p.saveProfileBundle}
+            onVaultSessionUnlocked={() => void p.refreshVaultFromSessionPassword()}
+          />
+        </div>
+      ) : showJobTools ? (
         <>
           <PanelJobContextBar
             title={p.jobContextDisplay.title}
@@ -81,8 +100,11 @@ export function MainaChatPanel({ embedded = false, onRequestClose }: MainaChatPa
             />
           ) : null}
         </>
-      ) : (
+      ) : null}
+
+      {!showJobTools ? (
         <PanelConnectGate
+          sessionToken={p.mainaSessionToken}
           loading={p.panelBootLoading}
           loggedIn={Boolean(p.accountUsername)}
           postLoginNeedsVault={p.postLoginNeedsVault}
@@ -96,7 +118,7 @@ export function MainaChatPanel({ embedded = false, onRequestClose }: MainaChatPa
           onCompleteOnboarding={p.completeOnboardingWizard}
           onSignOut={p.signOutAccount}
         />
-      )}
+      ) : null}
     </main>
   );
 }

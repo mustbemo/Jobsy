@@ -1,9 +1,18 @@
 const CHROME_EXT = /^chrome-extension:\/\/.+$/;
 
+function isWellfoundOrigin(origin: string): boolean {
+  try {
+    const u = new URL(origin);
+    return u.protocol === "https:" && (u.hostname === "wellfound.com" || u.hostname.endsWith(".wellfound.com"));
+  } catch {
+    return false;
+  }
+}
+
 export function extensionV1CorsHeaders(request: Request): Headers {
   const h = new Headers();
   const origin = request.headers.get("origin");
-  if (origin && CHROME_EXT.test(origin)) {
+  if (origin && (CHROME_EXT.test(origin) || isWellfoundOrigin(origin))) {
     h.set("Access-Control-Allow-Origin", origin);
     h.set("Vary", "Origin");
   } else {

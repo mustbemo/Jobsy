@@ -35,7 +35,7 @@ export async function* streamChat(
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
           "HTTP-Referer": "chrome-extension://maina",
-          "X-Title": "Maina",
+          "X-Title": "Jobsy",
         },
         body: JSON.stringify({
           model: OPENROUTER_MODEL,
@@ -81,7 +81,7 @@ export async function testConnection(apiKey: string): Promise<boolean> {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
       "HTTP-Referer": "chrome-extension://maina",
-      "X-Title": "Maina",
+      "X-Title": "Jobsy",
     },
     body: JSON.stringify({
       model: OPENROUTER_MODEL,
