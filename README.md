@@ -82,7 +82,7 @@ src/extension/
    OPENROUTER_API_KEY=sk-or-...
    ```
 
-2. Run **`npm run build:extension`**. The build script reads `.env` and **inlines** the key into the bundle as `__MAINA_API_KEY__` (see `scripts/build-extension.mjs` and `src/extension/lib/storage.ts`).
+2. Run **`npm run build:extension`**. The build script reads `.env` and **inlines** the key into the bundle as `__JOBSY_API_KEY__` (see `scripts/build-extension.mjs` and `src/extension/lib/storage.ts`).
 
 3. If the key is missing, the build prints a warning and copilots that need the API will fail until you rebuild with a key.
 
@@ -189,7 +189,7 @@ npm run dev
 
    - Open `chrome://extensions`
    - Enable **Developer mode**
-   - **Load unpacked** → select the **`dist/extension`** directory inside this repo (e.g. `…/maina/dist/extension`)
+   - **Load unpacked** → select the **`dist/extension`** directory inside this repo (e.g. `…/jobsy/dist/extension`)
 
 3. **After code changes**
 
@@ -243,7 +243,7 @@ The extension does **not** request all-sites access by default.
 ## Repository layout (abbreviated)
 
 ```
-maina/
+jobsy/
 ├── README.md                 # This file
 ├── package.json
 ├── scripts/build-extension.mjs
